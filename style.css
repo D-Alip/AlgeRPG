@@ -85,6 +85,12 @@ button.card:hover:not(:disabled) { background: var(--cream); }
 .slots .card { padding: 14px; } .slot { grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; align-content: space-between; align-items: center; min-height: 206px; } .slot .figure { --s: 2; } .slot h2 { font-size: 24px; overflow-wrap: anywhere; } .slot p { line-height: 1.2; } .slot > .row { grid-column: 1 / -1; } .slot.last { background: var(--cream); } .slot.last h2::after { content: "last played"; display: inline-block; font-size: 20px; text-shadow: none; letter-spacing: 0; color: var(--leaf-dark); margin-left: 10px; }
 .slot.empty { grid-template-columns: 1fr; justify-items: center; align-content: center; gap: 10px; background: #efd3a0b0; } .slot.empty p { color: var(--soft); } .journeys > .row .small { color: var(--cream); text-shadow: 0 2px 0 var(--ink); }
 
+/* online saving */
+.join { display: grid; gap: 12px; } .join input { width: 100%; font-size: 28px; letter-spacing: 2px; } .sheet .bad { color: var(--berry-deep); text-shadow: 1px 0 0 currentColor; } .sheet .bad:empty { display: none; }
+.busy { opacity: 1 !important; } .busy::after { content: ""; display: inline-block; width: 8px; height: 8px; margin-left: 12px; background: currentColor; box-shadow: 12px 0 0 #0000, 24px 0 0 #0000; margin-right: 24px; animation: dots 1s steps(1) infinite; } @keyframes dots { 33% { box-shadow: 12px 0 0 currentColor, 24px 0 0 #0000; } 66% { box-shadow: 12px 0 0 currentColor, 24px 0 0 currentColor; } }
+.codeline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; } .code { font-size: 40px; line-height: 1.2; letter-spacing: 2px; background: var(--cream); padding: 4px 18px; box-shadow: var(--frame); margin: var(--p); user-select: all; } .where .card { align-content: space-between; } .where button { justify-self: start; } [name=code] { text-transform: uppercase; } [name=code]::placeholder { opacity: .5; }
+.two .slot { min-height: 0; } .two .slot button { grid-column: 1 / -1; justify-self: start; }
+
 /* map */
 .mapscreen { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .mapwrap { flex: 1 1 0; min-height: 190px; overflow: hidden; background: var(--wood) 0 0 / 144px; image-rendering: pixelated; display: grid; place-items: center; }

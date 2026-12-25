@@ -7,6 +7,28 @@
   'use strict';
   const R = D.rules;
 
+  /* A journey that comes from outside this browser. Everything is checked and rebuilt, so only what the game knows gets in.
+     Returns null when it isn't a journey this game can play. */
+  function revive(d) {
+    const has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k), obj = (v) => (v && typeof v === 'object' ? v : {});
+    const num = (v, most, or = 0) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(most, v)) : or);
+    if (!d || typeof d !== 'object' || !has(D.classes, d.cls) || !Number.isInteger(d.level) || d.level < 1 || d.level > 999 || !Number.isInteger(d.step) || d.step < 0 || d.step > 12) return null;
+    const h = newHero(d.cls, d.look === 'her' ? 'her' : 'him', Array.from(typeof d.name === 'string' ? d.name.replace(/[\u0000-\u001f\u007f]/g, '') : '').slice(0, 14).join('').trim());
+    const pick = (from, to, most) => { for (const k of Object.keys(to)) to[k] = num(obj(from)[k], most, 0); };
+    Object.assign(h, { level: d.level, step: d.step, xp: num(d.xp, 1e9), gold: num(d.gold, 1e9), atCamp: !!d.atCamp, won: !!d.won, fury: num(d.fury, R.furyMax), pace: has(D.paces, d.pace) ? d.pace : d.relaxed ? 'relaxed' : 'standard' });
+    pick(d.trained, h.trained, 999); pick(d.potions, h.potions, 9999); pick(d.tally, h.tally, 1e9);
+    for (const slot of Object.keys(h.gear)) { const id = obj(d.gear)[slot]; h.gear[slot] = has(D.items, id) && D.items[id].slot === slot ? id : slot === 'weapon' ? 'club' : null; }
+    h.owned = Array.from(new Set((Array.isArray(d.owned) ? d.owned : []).concat(Object.values(h.gear)).filter((id) => has(D.items, id))));
+    for (const t of M.types) if (num(obj(d.missed)[t], 3) || obj(d.missed)[t] === 0) h.missed[t] = num(obj(d.missed)[t], 3);
+    for (const k of Object.keys(obj(d.seen)).slice(0, 60)) if (/^\w{1,24}$/.test(k) && d.seen[k]) h.seen[k] = true;
+    h.extra = D.sections.map((_, i) => { const e = obj(obj(d.extra)[i]); return { used: num(e.used, 1), best: num(e.best, 1e6) }; });
+    if (d.worn) { h.worn = {}; for (const k of Object.keys(D.enemies)) if (num(obj(d.worn)[k], 999)) h.worn[k] = num(d.worn[k], 999); }
+    if (num(d.savedAt, 1e14)) h.savedAt = num(d.savedAt, 1e14);
+    if (/^[a-z0-9]{6,20}$/.test(d.id)) h.id = d.id;
+    h.hp = Math.max(1, num(d.hp, stats(h).hp, stats(h).hp));
+    return h;
+  }
+
   function newHero(cls = 'barbarian', look = 'him', name = '') {
     const hero = {
       cls, look, name, level: 1, xp: 0, gold: 20, step: 0, atCamp: true, pace: 'standard',
@@ -206,7 +228,7 @@
   const shop = (hero) => Object.keys(D.items).filter((id) => D.items[id].tier <= sectionOf(hero.step) && !hero.owned.includes(id) && useful(hero, D.items[id]));
 
   return {
-    newHero, stats, timeFor, xpNeeded, sectionOf, spellsKnown, attacksKnown, addFury, rest, gainXP, train, equip, damage, blowDamage, slipDamage,
+    newHero, revive, stats, timeFor, xpNeeded, sectionOf, spellsKnown, attacksKnown, addFury, rest, gainXP, train, equip, damage, blowDamage, slipDamage,
     enemyFor, nextType, noteMiss, noteClean, goldFor, loot, shop,
     guardian, gain, hitBonus, palDamage, itemFor, price, pace, timed, dodgeTime, useful, trainingFor, potionsFor, endlessFoe, offer, extraOf, extraLeft, payExtra,
   };

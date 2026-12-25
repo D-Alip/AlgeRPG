@@ -1,5 +1,5 @@
 /* Run with:  node tests\test.js
-   One part only: node tests\test.js math | rage | plain | players
+   One part only: node tests\test.js math | rage | plain | help | rules | saving | players
    Checks the math on thousands of made problems, then lets pretend players fight through the forest. */
 'use strict';
 const JS = '../js/';
@@ -9,6 +9,7 @@ const R = require(JS + 'rules.js');
 const G = require('../js/rage.js');
 const P = require('../js/plain.js');
 const H = require('../js/help.js');
+const O = require('../js/online.js');
 
 const only = process.argv[2], part = (name) => !only || only === name;
 let checks = 0, failed = 0;
@@ -398,6 +399,28 @@ const players = {
   'steady   (88% right, dodges 80%)': { right: 0.88, swift: 0.35, dodge: 0.8, fury: 0.7, rage: 0.3 },
   'strong   (96% right, dodges 92%)': { right: 0.96, swift: 0.7, dodge: 0.92, fury: 0.9, rage: 0.1 },
 };
+/* ---------- journeys between browsers: what to take, send, ask, and nothing foreign gets in ---------- */
+if (part('saving')) {
+const J = JSON.stringify;
+const H = (id, at, more) => Object.assign(R.newHero('thief', 'her', id), { id, savedAt: at }, more), on = (h, rev, more) => Object.assign({ id: h.id, n: 1, rev, by: 'other', gone: false, data: JSON.parse(J(h)) }, more), st = (known = {}, gone = {}) => ({ by: 'me', known, gone });
+const a5 = H('aaaaaa', 5), a7 = H('aaaaaa', 7), a9 = H('aaaaaa', 9), b = H('bbbbbb', 5);
+let p = O.plan([], [on(a5, 1, { n: 3 })], st()); ok(p.take.length === 1 && p.take[0].n === 3 && p.take[0].rev === 1, 'new browser gets it in the same place');
+p = O.plan([{ n: 3, h: b }], [on(a5, 1, { n: 3 })], st()); ok(p.take[0].n === 1 && p.send[0].id === 'bbbbbb', 'place taken: next one, and mine is sent');
+p = O.plan([{ n: 1, h: a5 }], [on(a5, 1)], st({ aaaaaa: { rev: 1, sent: 5 } })); ok(!p.take.length && !p.send.length && !p.clash.length, 'same on both sides');
+p = O.plan([{ n: 1, h: a7 }], [on(a5, 1)], st({ aaaaaa: { rev: 1, sent: 5 } })); ok(p.send.length === 1 && p.send[0].base === 1, 'played here: send');
+p = O.plan([{ n: 1, h: a5 }], [on(a7, 2)], st({ aaaaaa: { rev: 1, sent: 5 } })); ok(p.take.length === 1 && p.take[0].h.savedAt === 7, 'played there: take');
+p = O.plan([{ n: 1, h: a7 }], [on(a9, 2)], st({ aaaaaa: { rev: 1, sent: 5 } })); ok(p.clash.length === 1 && !p.take.length && !p.send.length, 'played in both: ask');
+p = O.plan([{ n: 1, h: a9 }], [on(a7, 2, { by: 'me' })], st({ aaaaaa: { rev: 1, sent: 5 } })); ok(p.send.length === 1 && p.send[0].base === 2, 'my own save whose answer got lost');
+p = O.plan([{ n: 1, h: a7 }], [on(a7, 2)], st()); ok(p.adopt.length === 1 && !p.clash.length, 'same copy, only not known yet'); p = O.plan([{ n: 1, h: a7 }], [on(a9, 2)], st()); ok(p.clash.length === 1, 'different and not known: ask');
+p = O.plan([{ n: 1, h: a5 }], [on(a5, 2, { gone: true, data: null })], st({ aaaaaa: { rev: 1, sent: 5 } })); ok(p.drop[0] === 1, 'deleted there: gone here'); p = O.plan([{ n: 1, h: a7 }], [on(a5, 2, { gone: true, data: null })], st({ aaaaaa: { rev: 1, sent: 5 } })); ok(!p.drop.length && p.send[0].base === 2, 'deleted there, but played here: stays'); p = O.plan([{ n: 1, h: a7 }], [on(a5, 2, { gone: true, data: null })], st()); ok(!p.drop.length && p.send.length === 1, 'deleted there, never seen here: stays');
+p = O.plan([], [on(a5, 1)], st({}, { aaaaaa: 1 })); ok(p.tell.length === 1 && !p.take.length, 'deleted here: tell'); p = O.plan([], [on(a9, 2)], st({}, { aaaaaa: 1 })); ok(!p.tell.length && p.take.length === 1, 'deleted here, but played there since: comes back');
+p = O.plan([{ n: 1, h: a5 }], [], st({ aaaaaa: { rev: 4, sent: 5 } })); ok(!p.drop.length && p.send.length === 1, 'the sheet was emptied: nothing is lost here'); p = O.plan([], [on(a5, 1, { data: { cls: 'wizard', level: 1, step: 0 } })], st()); ok(!p.take.length, 'from a newer game: left alone');
+const many = Array.from({ length: 6 }, (_, i) => ({ n: i + 1, h: H('local' + i, 5) })); p = O.plan(many, [on(a5, 1)], st()); ok(p.full.length === 1 && !p.take.length, 'no room: not lost, but said'); ok(O.tidy(' 7k2p qx4d-mw9a ') === '7K2P-QX4D-MW9A' && O.tidy('7K2P') === '', 'codes as people type them');
+// revive: a real journey comes through unchanged, letter by letter; anything odd does not
+let same = 0; for (let i = 0; i < 4000; i++) { const cls = Object.keys(D.classes)[i % 5], h = R.newHero(cls, i % 2 ? 'her' : 'him', 'N' + i); h.id = 'id' + (100000 + i); h.savedAt = 1.7e12 + i; const r = (m) => Math.floor(Math.random() * m); for (let k = r(9); k--;) R.gainXP(h, R.xpNeeded(h.level)); h.step = r(13); h.gold = r(900); h.atCamp = !!r(2); h.pace = Object.keys(D.paces)[r(3)]; for (let k = r(6); k--;) h.trained[['might', 'mind', 'grace', 'vigor'][r(4)]]++; for (let k = r(6); k--;) { const id = Object.keys(D.items)[r(17)]; if (!h.owned.includes(id)) h.owned.push(id); R.equip(h, id); } for (const q in h.potions) h.potions[q] = r(5); for (let k = r(5); k--;) R.noteMiss(h, ['tri', 'sq', 'gcf1', 'cub'][r(4)]); h.seen = { story: true, fight: !!r(2) || undefined }; if (!h.seen.fight) delete h.seen.fight; h.tally.right = r(99); h.tally.seconds = Math.random() * 999; h.extra[r(4)] = { used: Math.random(), best: r(9) }; if (r(2)) h.worn = { troll: 1 + r(3) }; h.fury = r(7); h.hp = 1 + r(R.stats(h).hp); const back = R.revive(JSON.parse(J(h))), sort = (o) => J(o, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v)); if (sort(back) === sort(h)) same++; else if (failed < 3) ok(false, 'changed: ' + sort(h).slice(0, 700) + '\n   ' + sort(back).slice(0, 700)); } ok(same === 4000, 'unchanged ' + same + ' of 4000');
+const x = '<img src=x onerror=alert(1)>', e = R.revive({ cls: 'thief', level: 2, step: 1, name: x, gold: x, xp: x, hp: x, look: x, pace: x, gear: { weapon: x, armor: 'sword' }, owned: [x, '__proto__', 'constructor'], potions: { draught: x }, tally: { right: x }, seen: { [x]: true }, extra: [{ used: x, best: x }], worn: { [x]: 1 }, id: x, savedAt: x, trained: { might: x }, missed: { tri: x } }); ok(!J(Object.assign({}, e, { name: '' })).includes('<') && e.name.length === 14 && e.gear.weapon === 'club' && e.gear.armor === null, 'nothing foreign gets in ' + J(e).slice(0, 300)); for (const d of [null, 3, 'x', [], {}, { cls: 'constructor', level: 1, step: 0 }, { cls: 'thief', level: '1', step: 0 }, { cls: 'thief', level: 1, step: 1.5 }]) ok(R.revive(d) === null, 'not a journey ' + J(d));
+}
+
 if (part('players')) console.log('\nPretend players, 400 journeys each. Per fight: falls before winning / minutes / answers / health left / biggest hit / times the help was used');
 if (part('players')) for (const [name, skill] of Object.entries(players)) {
   if (process.argv[3] && !name.startsWith(process.argv[3])) continue;

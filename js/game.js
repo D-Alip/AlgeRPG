@@ -33,7 +33,14 @@
      slot: the one being played. Whatever happens in it is saved right away. */
   const SLOTS = 6, keyOf = (n) => (n === 1 ? SAVE : `${SAVE}.${n}`);
   let slot = 1;
-  const save = () => { if (hero) { hero.savedAt = Date.now(); store.set(keyOf(slot), hero); } };
+  // Only a real change counts as played: otherwise a look at the map would seem newer than what another browser saved
+  const sorted = (h) => JSON.stringify(h, (k, v) => (k === 'savedAt' ? undefined : v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
+  const save = () => {
+    if (!hero) return;
+    const old = store.get(keyOf(slot));
+    if (old && old.savedAt && sorted(old) === sorted(hero)) return;
+    hero.savedAt = Date.now(); store.set(keyOf(slot), hero); net.saved();
+  };
   // null: empty. broken: there is something, but the game can't read it. It is never overwritten, only deleted by hand.
   function journey(n) {
     let raw = null;
@@ -51,6 +58,14 @@
   }
   function playSlot(n) { slot = n; prefs.slot = n; store.set(PREFS, prefs); }
   prefs = Object.assign(prefs, store.get(PREFS));
+  // Copies in the maker's Google Sheet, for players who said yes (js/online.js)
+  const net = TU_Online.connect({
+    list: () => journeys().filter((j) => j.h && !j.h.broken),
+    put: (n, h) => store.set(keyOf(n), h),
+    drop: (n) => store.drop(keyOf(n)),
+    playing: () => (hero && mode !== 'title' ? slot : null),
+    changed: onlineChanged,
+  });
 
   /* ---------- the hero's name: typed by the player, so never put on the page as it is ---------- */
   const classOf = (h = hero) => D.classes[h.cls];
@@ -246,16 +261,25 @@
   });
 
   /* ---------- dialogs ---------- */
-  function ask(html, { cls = '', cancel = false, form = null } = {}) {
+  // work: {pick: async (box) => value}: that button waits for something outside the game. Without a value the dialog stays.
+  function ask(html, { cls = '', cancel = false, form = null, work = {} } = {}) {
     return new Promise((done) => {
       const box = document.createElement('dialog');
       let open = true;
       box.className = 'frame ' + cls;
       box.innerHTML = `<div class="sheet ${cls}">${html}</div>`;
       const finish = (value) => { open = false; box.close(); box.remove(); done(value); };
-      box.addEventListener('click', (e) => { const b = e.target.closest('[data-pick]'); if (b) finish(b.dataset.pick); });
-      box.addEventListener('submit', (e) => { e.preventDefault(); const v = form && form(box); if (v) finish(v); });
-      box.addEventListener('cancel', (e) => { e.preventDefault(); if (cancel) finish(null); });
+      let busy = false;
+      const wait = async (b, job) => {
+        if (busy) return;
+        busy = true; b.classList.add('busy'); const off = [...box.querySelectorAll('button, input')].filter((x) => !x.disabled); off.forEach((x) => { x.disabled = true; });
+        const v = await job;
+        busy = false; b.classList.remove('busy'); off.forEach((x) => { x.disabled = false; });
+        if (open && v) finish(v); else if (open) { fitSheet(box); (box.querySelector('input') || b).focus({ preventScroll: true }); }
+      };
+      box.addEventListener('click', (e) => { const b = e.target.closest('[data-pick]'); if (b && !busy) { if (work[b.dataset.pick]) wait(b, work[b.dataset.pick](box)); else finish(b.dataset.pick); } });
+      box.addEventListener('submit', (e) => { e.preventDefault(); if (busy) return; const v = form && form(box); if (v && v.then) wait(box.querySelector('form button.main'), v); else if (v) finish(v); });
+      box.addEventListener('cancel', (e) => { e.preventDefault(); if (cancel && !busy) finish(null); });
       box.addEventListener('close', () => { if (open) box.showModal(); });
       document.body.append(box);
       box.showModal(); fitSheet(box);
@@ -299,7 +323,7 @@
     app.innerHTML = `<main class="title">${A.scene(0, 3)}${fullButton('corner')}
       <div class="title-text"><h1>AlgeRPG</h1><p class="sub">Factor Forest</p>
         <p>Something stole the numbers that held the kingdom's roads together. Every problem you solve brings one piece back, and you move one step forward.</p>
-        <div class="row">${old ? `<button class="main" data-do="continue">Continue: ${nameOf(old)}, level ${old.level}</button>` : ''}<button class="${old ? '' : 'main'}" data-do="new">${count ? 'New journey' : 'Start the journey'}</button>${count ? `<button data-do="journeys">Your journeys: ${count} of ${SLOTS}</button>` : ''}</div>
+        <div class="row">${old ? `<button class="main" data-do="continue">Continue: ${nameOf(old)}, level ${old.level}</button>` : ''}<button class="${old ? '' : 'main'}" data-do="new">${count ? 'New journey' : 'Start the journey'}</button>${count ? `<button data-do="journeys">Your journeys: ${count} of ${SLOTS}</button>` : net.ready ? '<button data-do="join">I have a save code</button>' : ''}</div>
       </div><div class="actor me">${A.hero(old || { cls: 'barbarian', look: 'him', gear: { weapon: 'axe' } })}</div><div class="actor foe">${A.enemy.boar()}</div></main>`;
     fit();
   }
@@ -313,7 +337,7 @@
   function showJourneys(note = '') {
     run++; mode = 'title'; clock.stop(); quickClock.stop(); hero = null;
     app.innerHTML = `<main class="page journeys">${fullButton('corner')}<h1>Your journeys</h1><div class="cards slots"></div>
-        <div class="row"><button data-do="title">Back</button><span class="small" role="status"></span></div></main>`;
+        <div class="row"><button data-do="title">Back</button>${net.ready ? '<button data-do="online">Online saving</button>' : ''}<span class="small" role="status"></span></div></main>`;
     paintJourneys(note); fit();
     const first = $('.slots button'); if (first) first.focus({ preventScroll: true });
   }
@@ -323,19 +347,23 @@
       : h.broken ? `<section class="card slot"><div><h2>Journey ${n}</h2><p>The game can't read this one.</p></div><div class="row"><button data-erase="${n}">Delete</button></div></section>`
         : `<section class="card slot ${last && last.n === n ? 'last' : ''}">${A.hero(h)}<div><h2>${nameOf(h)}</h2><p>Level ${h.level} ${D.classes[h.cls].name}</p><p>${whereIs(h)}</p><p class="small">${h.savedAt ? whenWas(h.savedAt) : (D.paces[h.pace] || D.paces.standard).name + ' pace'}</p></div>
           <div class="row"><button class="main" data-open="${n}" aria-label="Play ${nameOf(h)}">Play</button><button data-erase="${n}" aria-label="Delete ${nameOf(h)}">Delete</button></div></section>`)).join('');
-    $('.journeys > .row .small').textContent = note || 'The game saves by itself, after every step.';
+    const line = $('.journeys > .row .small'); line.textContent = note || onlineText(); line.toggleAttribute('data-online', !note);
   }
   async function eraseJourney(n) {
     const h = journey(n); if (!h) return;
-    const pick = await ask(`<h2>Delete ${h.broken ? 'this journey' : `${nameOf(h)}'s journey`}?</h2><p>${h.broken ? 'The game can\'t read it.' : `Level ${h.level} ${D.classes[h.cls].name}. ${whereIs(h)}.`} It can't be brought back.</p><div class="row"><button data-pick="yes">Delete it</button><button class="main" data-pick="no" autofocus>Keep it</button></div>`, { cancel: true });
+    const pick = await ask(`<h2>Delete ${h.broken ? 'this journey' : `${nameOf(h)}'s journey`}?</h2><p>${h.broken ? 'The game can\'t read it.' : `Level ${h.level} ${D.classes[h.cls].name}. ${whereIs(h)}.`} It can't be brought back${net.on ? ', and it is deleted online too' : ''}.</p><div class="row"><button data-pick="yes">Delete it</button><button class="main" data-pick="no" autofocus>Keep it</button></div>`, { cancel: true });
     if (pick !== 'yes') return;
-    store.drop(keyOf(n));
+    store.drop(keyOf(n)); net.erased(h);
     paintJourneys(`${h.broken ? 'The journey' : `${h.name || D.classes[h.cls].name}'s journey`} is deleted.`); refit();
     $(`[data-fresh="${n}"]`).focus({ preventScroll: true });
   }
-  async function openJourney(n) {
-    const old = journey(n); if (!old || old.broken) return;
-    backToFull(); playSlot(n);
+  // b: the button that was pressed. It shows that the game looks online for newer progress first
+  async function openJourney(n, b = null) {
+    backToFull();
+    if (!(await tellOnline()) || !(await lookFirst(b)) || !(await settle(n))) return;
+    const old = journey(n); if (!old || old.broken) { showTitle(); return; }
+    playSlot(n);
+    if (!old.id) { old.id = TU_Online.word(10); store.set(keyOf(n), old); }
     hero = Object.assign(R.newHero(old.cls), old); chain = 0;
     if (!old.pace) hero.pace = old.relaxed ? 'relaxed' : 'standard'; // from before there were three
     delete hero.relaxed;
@@ -347,11 +375,120 @@
     if (hero.seen.story) showMap(); else showStory();
   }
   let fresh = null; // where the journey that is being set up will be saved
-  function newJourney(n = emptySlot()) {
+  async function newJourney(n = emptySlot()) {
     backToFull();
+    if (!(await tellOnline())) return;
+    n = n && !journey(n) ? n : emptySlot(); // a save code may have filled it meanwhile
     if (!n) { showJourneys(`All ${SLOTS} places are taken. Delete a journey to make room for a new one.`); return; }
     fresh = n; showClasses();
   }
+
+  /* ---------- online saving: what the player is told, and the save code ---------- */
+  const whatIsSaved = 'your hero\'s name, class, level, gear and steps, your right and wrong answers, how long you played and when';
+  function onlineText() {
+    if (!net.ready || (!net.on && net.state !== 'lost')) return 'The game saves by itself, in this browser only.';
+    if (net.state === 'lost') return 'That save code doesn\'t exist anymore. Your journeys are still in this browser.';
+    if (net.state === 'waiting') return 'No connection right now. Saved in this browser, and online as soon as it works.';
+    if (net.state === 'working') return 'Saving online…';
+    return net.full.length || net.stuck.size ? 'Saved in this browser. One journey doesn\'t fit online: there is room for six.' : 'Saved online, and in this browser.';
+  }
+  let looking = false; // a button is waiting, so the page stays as it is
+  function onlineChanged(what) {
+    document.querySelectorAll('[data-online]').forEach((el) => { el.textContent = onlineText(); });
+    if (what === 'journeys' && mode === 'title' && !looking && !document.querySelector('dialog[open]')) { if ($('.slots')) { paintJourneys(); refit(); } else if ($('main.title')) showTitle(); }
+    if (what === 'saved' && net.clash.length) setTimeout(quietMoment, 60);
+  }
+  // Told once, before the first journey. Returns false when the player closed it: then nothing starts
+  async function tellOnline() {
+    if (!net.ready || net.asked) return true;
+    const pick = await ask(`<h2>Where should your progress be saved?</h2>
+      <div class="cards two-up where"><section class="card"><h3>Online</h3><p>Go on in any other browser with a save code. No email, no password.</p><button class="main" data-pick="yes" autofocus>Save online</button></section>
+      <section class="card"><h3>Only in this browser</h3><p>Nothing leaves this computer, and you can't go on anywhere else.</p><button data-pick="no">Only here</button></section></div>
+      <p><b>If you save online,</b> your save progress and info go into a Google Sheet. It belongs to the maker of this game, who can read it. Saved there: ${whatIsSaved}.</p>
+      <p class="small">Give your hero a made-up name, not your own full name. Under Your journeys you can stop at any time and delete the online copy.</p><p class="bad" role="alert"></p>
+      <div class="row"><button data-pick="join">I have a save code</button></div>`, { cancel: true, cls: 'wide', work: { yes: startOnline } });
+    if (pick === 'no') { net.no(); return true; }
+    if (pick === 'join') { await joinOnline(); return false; }
+    if (pick) await showCode(pick);
+    return !!pick;
+  }
+  const trouble = { offline: 'Can\'t reach the sheet right now. Check your connection and try again.', busy: 'The sheet is busy. Try again in a moment.', slow: 'Too many tries at once. Wait a minute, then try again.', full: 'The sheet is full. Tell the maker of this game.' };
+  async function startOnline(box) {
+    const r = await net.begin(); if (r.ok) return r.code;
+    $('.bad', box).textContent = trouble[r.why] || 'That didn\'t work. Try again in a moment.';
+    return null;
+  }
+  const codeHTML = (code) => `<div class="codeline"><span class="code">${code}</span><button data-copy="${code}">Copy</button></div>`;
+  const showCode = (code) => ask(`<h2>Your save code</h2>${codeHTML(code)}<p>Write it down or take a picture. In another browser, choose <b>I have a save code</b> and type it in: your journeys come along.</p>
+      <p>Keep it to yourself. Whoever has it can play your journeys and delete them. You find it again under Your journeys.</p><div class="row"><button class="main" data-pick="ok" autofocus>I have it</button></div>`);
+  async function joinOnline() {
+    const mine = net.on ? net.code : '', here = journeys().filter((j) => j.h && !j.h.broken).length;
+    const r = await ask(`<h2>I have a save code</h2><form class="join"><label class="namefield"><b>Save code</b><input name="code" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="7K2P-QX4D-MW9A" autofocus></label><p class="bad" role="alert"></p>
+      ${mine ? `<p>The journeys that are here now stay safe under your present code, ${mine}, and leave this browser. Write that code down first.</p>` : here ? `<p>${here === 1 ? 'The journey' : `The ${here} journeys`} in this browser ${here === 1 ? 'is' : 'are'} added to it.</p>` : ''}
+      <p class="small">Your save progress and info are kept in a Google Sheet of the maker of this game, who can read it: ${whatIsSaved}.</p>
+      <div class="row"><button class="main">Bring my journeys</button><button type="button" data-pick="no">Back</button></div></form>`, { cancel: true, form: async (box) => {
+      const a = await net.join($('[name=code]', box).value); if (a.ok) return a;
+      $('.bad', box).textContent = { typo: 'A save code has 12 letters and numbers, like 7K2P-QX4D-MW9A.', code: 'Nothing is saved under this code. Check it letter by letter.', room: `There is room for six journeys. Here ${a.here === 1 ? 'is 1' : `are ${a.here}`}, and online ${a.there === 1 ? 'is 1' : `are ${a.there}`} more. Delete some here first.`,
+        unsaved: 'The journeys here aren\'t all saved online yet. Try again when there is a connection.', clash: 'One of your journeys was played in two browsers. Open it first, and choose which one to keep.' }[a.why] || trouble[a.why] || 'That didn\'t work. Try again in a moment.';
+      return null;
+    } });
+    if (r && r.ok) showJourneys(r.came === 1 ? '1 journey came along.' : r.came ? `${r.came} journeys came along.` : 'This code works. There is no journey under it yet.');
+    return !!(r && r.ok);
+  }
+  async function showOnline() {
+    if (!net.on) {
+      const pick = await ask(`<h2>Online saving is off</h2><p>Your journeys are in this browser only. Saved online, you can go on in any other browser with a save code.</p>
+        <p>Your save progress and info then go into a Google Sheet. It belongs to the maker of this game, who can read it. Saved there: ${whatIsSaved}.</p><p class="bad" role="alert"></p>
+        <div class="row"><button class="main" data-pick="yes">Save online</button><button data-pick="join">I have a save code</button><button data-pick="no" autofocus>Leave it off</button></div>`, { cancel: true, work: { yes: startOnline } });
+      if (pick === 'join') await joinOnline();
+      else if (pick && pick !== 'no') { await showCode(pick); if ($('.slots')) paintJourneys(); }
+      return;
+    }
+    const pick = await ask(`<h2>Online saving</h2>${codeHTML(net.code)}<p>Type this save code into another browser to go on there. Whoever has it can play your journeys and delete them.</p>
+      <p>Your save progress and info are in a Google Sheet that belongs to the maker of this game, who can read it: ${whatIsSaved}.</p><p class="small" data-online>${onlineText()}</p>
+      <div class="row"><button class="main" data-pick="ok" autofocus>Close</button><button data-pick="join">Use another save code</button><button data-pick="stop">Stop saving online</button></div>`, { cancel: true });
+    if (pick === 'join') await joinOnline();
+    if (pick === 'stop') {
+      const how = await ask(`<h2>Stop saving online?</h2><p>Your journeys stay in this browser. What should happen to the online copy?</p><p class="small">If you keep it, your code goes on working: ${net.code}. If you delete it, other browsers with this code stop saving online too.</p><p class="bad" role="alert"></p>
+        <div class="stack"><button class="main" data-pick="no" autofocus>Go on saving online</button><button data-pick="keep">Stop, and keep the online copy</button><button data-pick="wipe">Stop, and delete the online copy</button></div>`, { cancel: true, work: {
+        wipe: async (box) => { const r = await net.end(true); if (r.ok) return 'wiped'; $('.bad', box).textContent = trouble[r.why] || 'That didn\'t work. Try again in a moment.'; return null; } } });
+      if (how === 'keep') await net.end(false);
+      if ((how === 'keep' || how === 'wiped') && $('.slots')) { paintJourneys(how === 'keep' ? 'Not saving online anymore. The online copy stays.' : 'Not saving online anymore. The online copy is deleted.'); refit(); }
+    }
+  }
+  // Newer progress from another browser comes in before a journey opens. After 9 seconds the game goes on without
+  async function lookFirst(b) {
+    if (!net.on || net.seen) return true;
+    const t = run; looking = true;
+    if (b) { b.classList.add('busy'); b.disabled = true; }
+    await Promise.race([net.sync(), sleep(9000)]);
+    looking = false; if (b) { b.classList.remove('busy'); b.disabled = false; }
+    return t === run;
+  }
+  // A journey that was played in two browsers: the player chooses. Returns false when they closed the question
+  async function settle(n) {
+    const c = net.clash.find((x) => x.n === n), mine = c && journey(n); if (!c || !mine) return true;
+    if (net.idle(c, mine)) { net.settle(c.id, true); return true; } // nothing happened here since: the newer one just comes in
+    const card = (h, title, pick) => `<section class="card slot">${A.hero(h)}<div><h3>${title}</h3><p>${nameOf(h)}, level ${h.level}</p><p>${whereIs(h)}</p><p class="small">${h.savedAt ? whenWas(h.savedAt) : ''}</p></div><button ${pick === 'here' ? 'autofocus' : ''} data-pick="${pick}">Go on with this one</button></section>`;
+    const pick = await ask(`<h2>Played in two browsers</h2><p>This journey went on here and somewhere else. Which one do you want to keep? The other one is then gone.</p><div class="cards two-up two">${card(mine, 'In this browser', 'here')}${card(c.h, 'From the other browser', 'there')}</div>`, { cancel: true, cls: 'wide' });
+    if (!pick) return false;
+    net.settle(c.id, pick === 'there');
+    return true;
+  }
+  // The same question for the journey that is open: only on the map or in a camp, never in a fight
+  async function quietMoment() {
+    if (!hero || !['map', 'camp'].includes(mode) || document.querySelector('dialog[open]') || !net.clash.some((c) => c.n === slot)) return;
+    const was = JSON.stringify(journey(slot));
+    if (await settle(slot) && JSON.stringify(journey(slot)) !== was) openJourney(slot);
+  }
+  async function copy(b) {
+    const text = b.dataset.copy; let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch { // older browsers, and the game opened as a file
+      const i = document.createElement('input'); i.value = text; b.after(i); i.select(); try { ok = document.execCommand('copy'); } catch { /* then by hand */ } i.remove(); b.focus();
+    }
+    b.textContent = ok ? 'Copied' : 'Please copy it by hand';
+  }
+  document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-copy]'); if (b) copy(b); });
 
   const helpIcon = (h) => (h.id === 'rage' ? 'fury' : h.id);
   const moveRow = (icon, m, side) => `<div class="thing">${A.icon(icon)}<div><b>${m.name}</b><p>${moveLine(m)}</p></div><span class="count">${side}</span></div>`;
@@ -395,7 +532,7 @@
       const place = fresh && !journey(fresh) ? fresh : emptySlot();
       if (!place) { newJourney(); return; }
       playSlot(place);
-      hero = R.newHero(cls, look, name); hero.pace = $('[name=pace]:checked').value;
+      hero = R.newHero(cls, look, name); hero.id = TU_Online.word(10); hero.pace = $('[name=pace]:checked').value;
       stoodAt = 0; chain = 0; save(); showStory();
     });
     fit();
@@ -433,6 +570,7 @@
     return Math.floor(s / 3) * 4 + 1 + (s % 3);
   };
   function showMap() {
+    setTimeout(quietMoment, 500);
     run++; mode = 'map'; clock.stop(); quickClock.stop(); B = null; T = null; E = null;
     const at = placeOf(), section = R.sectionOf(hero.step), step = D.steps[hero.step];
     const camp = D.sections[section].camp;
@@ -524,6 +662,7 @@
 
   /* ---------- camp ---------- */
   function showCamp() {
+    setTimeout(quietMoment, 500);
     run++; mode = 'camp'; clock.stop(); quickClock.stop(); E = null; hero.atCamp = true; R.rest(hero); save();
     const section = R.sectionOf(hero.step), left = R.extraLeft(hero, section);
     app.innerHTML = hudHTML() + `<main class="page camp"><div class="campview">${A.scene(section, 11)}<div class="actor tentspot">${A.tent()}</div><div class="actor camper">${A.hero(hero)}</div><div class="actor firespot">${A.fire()}</div>
@@ -1289,7 +1428,7 @@
     for (;;) {
       const pick = await ask(`<h2>${busy ? 'Paused' : 'Menu'}</h2><div class="stack"><button class="main" data-pick="close" autofocus>${busy ? 'Go on' : 'Close'}</button>
         ${busy ? '<button data-pick="book">Attacks</button>' : '<button data-pick="story">Read the story again</button>'}${canFull ? `<button data-pick="full">${fullWord()}</button>` : ''}<button data-pick="sound">Sound: ${prefs.sound ? 'on' : 'off'}</button><button data-pick="pace">Pace: ${R.pace(hero).name}</button>
-        ${busy ? `<button data-pick="leave">${E ? 'End this run' : B && B.kind ? 'Leave the hunt' : 'Leave, and start this step over later'}</button>` : ''}<button data-pick="title">Save and go to the title</button></div>${busy ? '<p class="small">A new pace counts from the next problem.</p>' : ''}`, { cls: 'veil', cancel: true });
+        ${busy ? `<button data-pick="leave">${E ? 'End this run' : B && B.kind ? 'Leave the hunt' : 'Leave, and start this step over later'}</button>` : ''}<button data-pick="title">Save and go to the title</button></div>${busy ? '<p class="small">A new pace counts from the next problem.</p>' : ''}${net.on ? `<p class="small" data-online>${onlineText()}</p>` : ''}`, { cls: 'veil', cancel: true });
       if (pick === 'book') await showBook();
       else if (pick === 'sound') { prefs.sound = !prefs.sound; store.set(PREFS, prefs); sounds.gold(); }
       else if (pick === 'full') { await goFull(); }
@@ -1310,7 +1449,8 @@
     title: showTitle, map: showMap, camp: showCamp, go: goOn, bag: showBag, book: showBook, menu: showMenu, ending, showme: showMe, help: callHelp,
     hunt: () => startFight('wisp', 'hunt'), endless: showEndless,
     new: () => newJourney(), journeys: () => showJourneys(),
-    continue() { const last = lastPlayed(); if (last) openJourney(last.n); else showTitle(); },
+    continue(b) { const last = lastPlayed(); if (last) openJourney(last.n, b); else showTitle(); },
+    join: joinOnline, online: showOnline,
     what: pinPlain,
     full: () => goFull(),
   };
@@ -1329,8 +1469,8 @@
     }
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     const d = b.dataset;
-    if (d.do) doors[d.do]();
-    else if (d.open) openJourney(+d.open);
+    if (d.do) doors[d.do](b);
+    else if (d.open) openJourney(+d.open, b);
     else if (d.erase) eraseJourney(+d.erase);
     else if (d.fresh) newJourney(+d.fresh);
     else if (d.cast) cast(d.cast);
@@ -1367,6 +1507,7 @@
   document.documentElement.style.setProperty('--wood', `url(${tiles.wood})`);
   document.documentElement.style.setProperty('--grass', `url(${tiles.grass})`);
 
-  window.TU_Game = { get hero() { return hero; }, get fight() { return B; }, get problem() { return T; }, get phase() { return phase; }, get mode() { return mode; }, clock, quickClock, showTitle, showMap, showCamp, helpNow: callHelp, fit, repaint() { paintPals(); paintPlate(); paintPots(); } };
+  window.TU_Game = { get hero() { return hero; }, get fight() { return B; }, get problem() { return T; }, get phase() { return phase; }, get mode() { return mode; }, clock, quickClock, net, showTitle, showMap, showCamp, helpNow: callHelp, fit, repaint() { paintPals(); paintPlate(); paintPots(); } };
   showTitle();
+  if (net.on) net.sync();
 })();

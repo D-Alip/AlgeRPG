@@ -6,13 +6,25 @@ A cozy pixel art RPG where every math problem you solve moves you one step forwa
 
 The first region, **Factor Forest**, is playable from start to end. It is about factoring: turning something like x² + 5x + 6 into (x + 2)(x + 3).
 
-## How to play
+## Play it
+
+**[Play AlgeRPG in your browser](https://d-alip.github.io/AlgeRPG/)**. Nothing to install, and no account.
+
+## Go on in another browser
+
+The first time you play, the game asks where to save. Choose **Save online** and you get a save code, like `7K2P-QX4D-MW9A`. In another browser, choose **I have a save code** and type it in: your journeys come along. You find your code again under **Your journeys**, **Online saving**.
+
+**What is saved online:** your save progress and info go into a Google Sheet that belongs to the maker of this game, who can read it. That is your hero's name, class, level, gear and steps, your right and wrong answers, how long you played and when. It doesn't ask for an email or a password. Give your hero a made-up name, not your own full name.
+
+You can stop at any time and delete the online copy, under **Online saving**. Or choose **Only here** at the start, and nothing leaves your browser.
+
+## Play without internet
 
 1. On this page, click the green **Code** button, then **Download ZIP**.
 2. Right-click the downloaded file and choose **Extract All**. The game can't run from inside the ZIP.
 3. Open the new folder and double-click **index.html**. It opens in your browser.
 
-Nothing to install, no account, and no internet needed once you have it. If a text editor opens instead of the browser, right-click `index.html`, choose **Open with**, and pick Firefox, Chrome or Edge.
+If a text editor opens instead of the browser, right-click `index.html`, choose **Open with**, and pick Firefox, Chrome or Edge.
 
 ## What's in it
 
@@ -23,7 +35,7 @@ Nothing to install, no account, and no internet needed once you have it. If a te
 - Hover over a problem, or press `?`, to read it in plain words
 - Six save slots
 
-The game saves by itself, in the browser you play in. To keep your journeys, stay with the same browser and leave the folder where it is.
+The game saves by itself after every step, always in the browser you play in, and online too if you chose that.
 
 ## For the curious
 
@@ -32,3 +44,5 @@ Plain HTML, CSS and JavaScript, with no libraries. The pictures and the font are
 ```
 node tests/test.js
 ```
+
+Online saving is a small script inside a Google Sheet, in `online/`. For a sheet of your own: put both files into the sheet's script editor, run `setup` once, deploy it as a web app that anyone can use, and put its address into `js/online.js`.
