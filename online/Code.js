@@ -11,16 +11,16 @@
  */
 var LIMIT = { slots: 6, rows: 40, body: 60000, data: 6000, players: 5000, newPerHour: 120, savesPerMinute: 40 };
 var LETTERS = '23456789ACDEFGHJKMNPQRTVWXY'; // none that look alike, also when written down
-var PLAYERS = { name: 'Players', head: ['Save code', 'Who (your own note)', 'Started', 'Last saved', 'Journeys'] };
+var PLAYERS = { name: 'Players', head: ['Save code', 'Who (your own note)', 'Started', 'Last saved', 'Journeys'], wide: [140, 200, 170, 170, 80], dates: [3, 4] };
 var JOURNEYS = { name: 'Journeys', head: ['Save code', 'Hero', 'Class', 'Level', 'Steps done (of 12)', 'Pace', 'Right answers', 'Wrong answers', 'Right, in %', 'Minutes played', 'Falls', 'Gold', 'Last played',
-  'Deleted', 'Place', 'Id', 'Version', 'Browser', 'Data (used by the game)'] };
+  'Deleted', 'Place', 'Id', 'Version', 'Browser', 'Data (used by the game)'], wide: [140, 130, 90, 60, 135, 80, 105, 110, 90, 110, 55, 60, 170, 75], dates: [13] };
 var C = { code: 0, last: 12, gone: 13, place: 14, id: 15, rev: 16, by: 17, data: 18 };
 
 /** Run this once, as the owner of the sheet: it asks for permission and prepares the two tabs. Running it again changes nothing. */
 function setup() {
   var book = SpreadsheetApp.getActiveSpreadsheet();
   if (Session.getScriptTimeZone() !== 'Etc/UTC') book.setSpreadsheetTimeZone(Session.getScriptTimeZone()); // the maker's own, set in the script on Google
-  tab_(PLAYERS); tab_(JOURNEYS);
+  [PLAYERS, JOURNEYS].forEach(function (kind) { dress_(tab_(kind), kind); });
   var first = book.getSheets()[0];
   if (/^(Sheet|Blad|Tabelle|Feuille|Hoja)\s?1$/.test(first.getName()) && first.getLastRow() === 0 && book.getSheets().length > 2) book.deleteSheet(first);
   console.log('Ready. The game can save here now.');
@@ -118,7 +118,13 @@ function tab_(kind) {
   sheet.getRange(1, 1, 1, kind.head.length).setValues([kind.head]).setFontWeight('bold');
   sheet.setFrozenRows(1);
   if (kind === JOURNEYS) sheet.hideColumns(C.place + 1, kind.head.length - C.place); // only the game needs these
+  dress_(sheet, kind);
   return sheet;
+}
+// Columns wide enough to read, and dates people can read
+function dress_(sheet, kind) {
+  kind.wide.forEach(function (w, i) { sheet.setColumnWidth(i + 1, w); });
+  kind.dates.forEach(function (c) { sheet.getRange(2, c, sheet.getMaxRows() - 1, 1).setNumberFormat('mmm d, yyyy  h:mm am/pm'); });
 }
 function column_(sheet) {
   var n = sheet.getLastRow() - 1;
