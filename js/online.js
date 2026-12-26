@@ -51,6 +51,16 @@
 
   const tidy = (code) => { const s = String(code || '').toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/S/g, '5').replace(/Z/g, '2').replace(/B/g, '8').replace(/U/g, 'V'); return s.length === 12 ? s.replace(/(.{4})(.{4})(.{4})/, '$1-$2-$3') : ''; };
 
+  // For the arena: only looks at the journeys under a code. Nothing changes, not here and not online
+  async function peek(typed) {
+    const code = tidy(typed); if (!code) return { ok: false, why: 'typo' };
+    const stop = new AbortController(), t = setTimeout(() => stop.abort(), 25000);
+    try {
+      const r = await (await fetch(SERVER, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, credentials: 'omit', referrerPolicy: 'no-referrer', signal: stop.signal, body: JSON.stringify({ do: 'load', code }) })).json();
+      return r.ok ? { ok: true, heroes: r.journeys.filter((o) => !o.gone).map((o) => R.revive(o.data)).filter(Boolean) } : r;
+    } catch { return { ok: false, why: 'offline' }; } finally { clearTimeout(t); }
+  }
+
   /* box: how the game reads and writes its journeys
      {list(): [{n, h}], put(n, h), drop(n), changed(what)} */
   function connect(box) {
@@ -203,5 +213,5 @@
     }
     return api;
   }
-  return { connect, plan, tidy, word, SLOTS };
+  return { connect, peek, plan, tidy, word, SLOTS };
 });

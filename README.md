@@ -26,6 +26,13 @@ You can stop at any time and delete the online copy, under **Online saving**. Or
 
 If a text editor opens instead of the browser, right-click `index.html`, choose **Open with**, and pick Firefox, Chrome or Edge.
 
+## Arena: against each other, with phones
+
+A first version for 2 to 6 players in the same room. The match is on the big screen, and every player holds a phone. Two players fight a duel, three to six play ten rounds for stars, and computer players can fill the seats. Everyone solves a question of their own level, then picks a move in secret. Your hero can come along with your save code.
+
+- **With phones:** double-click **start-arena.bat** (it needs [Node.js](https://nodejs.org)). The big screen opens and shows the address and the code for the phones. The phones have to be on the same Wi-Fi as the computer.
+- **On your own:** open **arena.html** and choose **Play on this computer**, against computer players.
+
 ## What's in it
 
 - Five classes: Barbarian, Magician, Ranger, Thief and Tinkerer, each with five attacks and its own help for problems that are too hard
@@ -43,6 +50,7 @@ Plain HTML, CSS and JavaScript, with no libraries. The pictures and the font are
 
 ```
 node tests/test.js
+node tests/arena-test.js
 ```
 
 Online saving is a small script inside a Google Sheet, in `online/`. For a sheet of your own: put both files into the sheet's script editor, run `setup` once, deploy it as a web app that anyone can use, and put its address into `js/online.js`.

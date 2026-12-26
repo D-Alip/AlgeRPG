@@ -1,0 +1,2 @@
+# Windows start files keep their line endings, also in the ZIP
+*.bat -text

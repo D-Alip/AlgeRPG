@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>AlgeRPG Arena: join</title>
+<link rel="stylesheet" href="arena.css">
+</head>
+<body class="phone">
+<div id="app"><noscript>This game needs JavaScript.</noscript></div>
+<script src="js/math.js"></script>
+<script src="js/data.js"></script>
+<script src="js/rules.js"></script>
+<script src="js/online.js"></script>
+<script src="js/pixel.js"></script>
+<script src="js/art.js"></script>
+<script src="js/arena.js"></script>
+<script src="js/arena-questions.js"></script>
+<script src="js/arena-phone.js"></script>
+<script>
+(function () {
+  'use strict';
+  const app = document.getElementById('app'), P = window.TU_ArenaPhone, KEY = 'theunknown.arena.phone', t = window.TU_Art.tiles();
+  document.documentElement.style.setProperty('--wood', `url(${t.wood})`); document.documentElement.style.setProperty('--grass', `url(${t.grass})`);
+  const fit = () => { const k = Math.min(innerWidth / 400, innerHeight / 700); app.style.width = `${Math.min(innerWidth / k, 460)}px`; app.style.height = `${innerHeight / k}px`; app.style.transform = `translate(${(innerWidth - Math.min(innerWidth, 460 * k)) / 2}px, 0) scale(${k})`; };
+  addEventListener('resize', fit); fit();
+  const post = (to, d) => fetch(to, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) });
+  let line = null;
+  function start(note = '') { sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); app.onclick = null; P.form(app, async (hero, code) => { try { const r = await post('/api/join', { code, hero }), d = await r.json(); if (!d.key) return d.say || 'That did not work. Try again.'; sessionStorage.setItem(KEY, d.key); localStorage.setItem(KEY, d.key); listen(d.key); return undefined; } catch { return 'The arena does not answer. Are you on the same Wi-Fi?'; } }, 'Join the arena', true, note); }
+  function listen(key) {
+    app.onclick = null; app.innerHTML = '<div class="ph"><h2>One moment...</h2></div>';
+    const view = P.mount(app, (d) => { post('/api/from', { key, msg: d }).catch(() => {}); }); if (line) line.close();
+    line = new EventSource(`/api/phone?key=${key}`);
+    line.onmessage = (e) => { const v = JSON.parse(e.data); if (v.gone || v.full) { line.close(); start(v.full ? 'The arena is full, or a match is going on. Try again when it is over.' : 'The big screen has closed your seat. You can join again.'); return; } view.update(v); };
+    // Lost the connection: ask whether the seat is still there, then go on
+    const mine = line; line.onerror = () => { if (mine.readyState === 2) setTimeout(() => { if (line === mine) back(key); }, 1000); };
+  }
+  async function back(key) { try { const r = await fetch(`/api/known?key=${key}`); if (r.status === 404) start(); else listen(key); } catch { app.innerHTML = '<div class="ph join"><h2>No connection</h2><p>Looking for the arena...</p></div>'; setTimeout(() => back(key), 3000); } }
+  // Reloaded, or the tab was closed: back to the same seat, unless another tab sits there
+  const old = sessionStorage.getItem(KEY), other = localStorage.getItem(KEY);
+  if (old) back(old); else if (other) fetch(`/api/known?key=${other}`).then((r) => r.json()).then((d) => { if (d.known && !d.open) { sessionStorage.setItem(KEY, other); listen(other); } else P_start(); }).catch(() => P_start()); else start();
+  function P_start() { const keep = localStorage.getItem(KEY); start(); if (keep) localStorage.setItem(KEY, keep); }
+})();
+</script>
+</body>
+</html>
