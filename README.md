@@ -28,9 +28,10 @@ If a text editor opens instead of the browser, right-click `index.html`, choose 
 
 ## Arena: against each other, with phones
 
-A first version for 2 to 6 players in the same room. The match is on the big screen, and every player holds a phone. Two players fight a duel, three to six play ten rounds for stars, and computer players can fill the seats. Everyone solves a question of their own level, then picks a move in secret. Your hero can come along with your save code.
+A first version for 2 to 6 players. The match is on the big screen, and every player holds a phone. Two players fight a duel, three to six play ten rounds for stars, and computer players can fill the seats. Everyone solves a question of their own level, then picks a move in secret. Your hero can come along with your save code.
 
-- **With phones:** double-click **start-arena.bat** (it needs [Node.js](https://nodejs.org)). The big screen opens and shows the address and the code for the phones. The phones have to be on the same Wi-Fi as the computer.
+- **With phones, from anywhere:** open https://d-alip.github.io/AlgeRPG/arena.html on a computer or TV. It shows a room code. Everyone opens https://d-alip.github.io/AlgeRPG/phone on their phone and types the code. In different homes? Share the big screen in a video call.
+- **With phones, on your own Wi-Fi:** double-click **start-arena.bat** (it needs [Node.js](https://nodejs.org)). The big screen opens and shows the address and the code for the phones. The phones have to be on the same Wi-Fi as the computer.
 - **On your own:** open **arena.html** and choose **Play on this computer**, against computer players.
 
 ## What's in it
@@ -51,6 +52,9 @@ Plain HTML, CSS and JavaScript, with no libraries. The pictures and the font are
 ```
 node tests/test.js
 node tests/arena-test.js
+node tests/rooms-test.js
 ```
+
+Online rooms for the arena are a small service at Cloudflare, in `rooms/`. It only passes messages between the big screen and the phones, and keeps nothing of a match. For a service of your own: put the address of your pages into `rooms/wrangler.jsonc`, run `npx wrangler login` and `npx wrangler deploy` in that folder, and put the address you get, with `wss://` in front, into `js/rooms.js`. Without an address there, phones only work on the same Wi-Fi.
 
 Online saving is a small script inside a Google Sheet, in `online/`. For a sheet of your own: put both files into the sheet's script editor, run `setup` once, deploy it as a web app that anyone can use, and put its address into `js/online.js`.

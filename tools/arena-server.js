@@ -7,7 +7,7 @@ const http = require('http'), fs = require('fs'), path = require('path'), os = r
 const ROOT = path.join(__dirname, '..'), PORT = Number(process.env.PORT) || 8123, HERE = process.argv.includes('--only-here');
 // Only these files can be opened from outside, nothing else in this folder
 const files = { '/': 'phone.html', '/tv': 'arena.html', '/arena.css': 'arena.css', '/fonts/unknown.ttf': 'fonts/unknown.ttf' };
-for (const f of ['math', 'data', 'rules', 'online', 'pixel', 'art', 'arena', 'arena-bots', 'arena-questions', 'arena-host', 'arena-phone', 'arena-tv']) files[`/js/${f}.js`] = `js/${f}.js`;
+for (const f of ['math', 'data', 'rules', 'online', 'pixel', 'art', 'arena', 'arena-bots', 'arena-questions', 'arena-host', 'arena-phone', 'arena-tv', 'rooms']) files[`/js/${f}.js`] = `js/${f}.js`;
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.ttf': 'font/ttf' };
 const letters = 'ABCDEFGHJKLMNPRSTUVWXYZ', code = Array.from(crypto.randomBytes(4), (b) => letters[b % letters.length]).join('');
 
@@ -28,12 +28,12 @@ const server = http.createServer((req, res) => {
     if (p === '/tv' && !local(req)) return reply(res, 403, { say: 'The big screen only opens on the computer that runs the arena.' });
     return fs.readFile(path.join(ROOT, files[p]), (e, d) => { if (e) return reply(res, 404, {}); res.writeHead(200, { 'Content-Type': types[path.extname(files[p])], 'Cache-Control': 'no-store' }); res.end(d); });
   }
-  if (p === '/api/tv' && local(req)) { listen(req, res); if (tv) tv.end(); tv = res; req.on('close', () => { if (tv === res) tv = null; }); return say(res, { code, address: `${HERE ? 'localhost' : addresses()[0] || 'localhost'}:${PORT}`, phones: [...phones].map(([key, f]) => ({ key, id: f.id })) }); }
-  if (p === '/api/phone') { const f = phones.get(url.searchParams.get('key')); if (!f) return reply(res, 404, {}); listen(req, res); if (f.line) f.line.end(); f.line = res; req.on('close', () => { if (f.line === res) f.line = null; }); if (f.last) say(res, f.last); return; }
+  if (p === '/api/tv' && local(req)) { listen(req, res); if (tv) tv.end(); tv = res; req.on('close', () => { if (tv === res) tv = null; }); return say(res, { code, address: `${HERE ? 'localhost' : addresses()[0] || 'localhost'}:${PORT}`, phones: [...phones.keys()] }); }
+  if (p === '/api/phone') { const f = phones.get(url.searchParams.get('key')); if (!f) return reply(res, 404, {}); listen(req, res); if (f.line) f.line.end(); f.line = res; req.on('close', () => { if (f.line === res) f.line = null; }); const key = url.searchParams.get('key'); if (f.bye) { say(res, f.last); phones.delete(key); } else if (tv) say(tv, { back: key }); else if (f.last) say(res, f.last); return; }
   if (p === '/api/known') { const f = phones.get(url.searchParams.get('key')); return reply(res, f ? 200 : 404, { known: !!f, open: !!(f && f.line) }); }
-  if (req.method === 'POST' && p === '/api/join') return read(req, (d) => { if (!d || String(d.code).toUpperCase() !== code) return reply(res, 403, { say: 'That is not the code on the big screen.' }); if (!tv) return reply(res, 503, { say: 'The big screen is not open yet.' }); const key = crypto.randomBytes(12).toString('hex'); phones.set(key, { line: null, last: null, id: null }); say(tv, { join: key, hero: d.hero }); reply(res, 200, { key }); });
+  if (req.method === 'POST' && p === '/api/join') return read(req, (d) => { if (!d || String(d.code).toUpperCase() !== code) return reply(res, 403, { say: 'That is not the code on the big screen.' }); if (!tv) return reply(res, 503, { say: 'The big screen is not open yet.' }); const key = crypto.randomBytes(12).toString('hex'); phones.set(key, { line: null, last: null }); say(tv, { join: key, hero: d.hero }); reply(res, 200, { key }); });
   if (req.method === 'POST' && p === '/api/from') return read(req, (d) => { if (!d || !phones.has(d.key) || !tv) return reply(res, 409, {}); say(tv, { from: d.key, msg: d.msg }); reply(res, 200, {}); });
-  if (req.method === 'POST' && p === '/api/to' && local(req)) return read(req, (d) => { const f = d && phones.get(d.key); if (!f) return reply(res, 404, {}); if (d.id !== undefined) f.id = d.id; f.last = d.view; say(f.line, d.view); if (d.gone) phones.delete(d.key); reply(res, 200, {}); });
+  if (req.method === 'POST' && p === '/api/to' && local(req)) return read(req, (d) => { const f = d && phones.get(d.key); if (!f) return reply(res, 404, {}); f.last = d.view; say(f.line, d.view); if (d.gone) { if (f.line) phones.delete(d.key); else f.bye = true; } reply(res, 200, {}); });
   reply(res, 404, {});
 });
 server.on('error', (e) => { console.log(e.code === 'EADDRINUSE' ? `The arena is already running. Open http://localhost:${PORT}/tv` : e.message); process.exitCode = 1; });

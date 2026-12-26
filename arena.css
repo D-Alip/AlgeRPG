@@ -42,7 +42,7 @@ main > .lobby, main > .field { position: absolute; inset: 0; overflow: hidden; }
 .sheet h1 { font-size: 52px; } .addr, .code { color: var(--leaf-dark); font-size: 30px; } .code { color: var(--berry-deep); letter-spacing: 5px; font-size: 38px; }
 .seats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; width: 100%; } .seat { position: relative; height: 210px; background: var(--cream); border: 3px solid var(--ink); display: grid; justify-items: center; align-content: end; padding: 8px 4px; line-height: 1.1; } .seat span { color: var(--soft); font-size: 17px; } .seat.empty { align-content: center; background: #f1dcb0; border-style: dashed; border-color: var(--edge); } .seat button { position: absolute; right: 0; top: 0; min-height: 34px; padding: 4px 9px; font-size: 16px; }
 .field .scene { inset: 0 0 auto; height: 250px; } .floor { position: absolute; inset: 236px 0 0; background: var(--grass) 0 0 / 144px; border-top: 4px solid var(--leaf-dark); }
-.field header { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); z-index: 6; display: flex; gap: 20px; padding: 6px 16px; background: var(--paper); box-shadow: var(--frame); white-space: nowrap; } .field header span { color: var(--soft); }
+.field header { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); z-index: 6; display: flex; gap: 20px; padding: 6px 16px; background: var(--paper); box-shadow: var(--frame); white-space: nowrap; } .field header span { color: var(--soft); } .field header span:empty { display: none; }
 .fighter { position: absolute; width: 0; height: 0; } .fighter .body { position: absolute; transform-origin: 50% 80%; left: 0; top: 0; } .fighter .body .figure { --s: 2.5; position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); } .fighter.right .body .figure { transform: translate(-50%, -50%) scaleX(-1); } .fighter.little .body .figure { --s: 2; } .fighter.duo .body .figure { --s: 4; } .fighter.duo .plate { right: 104px; } .fighter.duo.right .plate { right: auto; left: 104px; }
 .body.hidden .figure { opacity: .28; filter: saturate(.3) brightness(.5); } .body.suited .figure { filter: sepia(.6) drop-shadow(4px 0 0 #8c98a4) drop-shadow(-4px 0 0 #8c98a4) drop-shadow(0 -4px 0 #c4ccd0); } .body.down .figure { rotate: 90deg; opacity: .5; transition: rotate .3s steps(5); }
 .body.hurt .figure { animation: hurt .35s steps(3); } @keyframes hurt { 30% { filter: brightness(2.4) saturate(.2); margin-left: 8px; } 60% { margin-left: -8px; } }
@@ -59,6 +59,8 @@ main > .lobby, main > .field { position: absolute; inset: 0; overflow: hidden; }
 
 /* ---------- the phone ---------- */
 .phone #app { background: var(--paper); }
+/* in front of everything while a phone has no connection */
+.cover { position: fixed; inset: 0; z-index: 50; background: var(--paper); } .cover .ph { justify-content: center; max-width: 460px; margin: 0 auto; gap: 16px; }
 .ph { height: 100%; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; text-align: center; }
 .ph.join { justify-content: center; gap: 9px; } .ph label { display: flex; justify-content: space-between; align-items: center; gap: 10px; text-align: left; }
 .heroes { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; } .ph .five { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; } .five button { padding: 4px 0; display: grid; justify-items: center; align-content: end; font-size: 15px; overflow: hidden; } .five .figure { --s: 1; } .one { display: grid; justify-items: center; }

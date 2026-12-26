@@ -17,6 +17,7 @@
 <script src="js/arena.js"></script>
 <script src="js/arena-questions.js"></script>
 <script src="js/arena-phone.js"></script>
+<script src="js/rooms.js"></script>
 <script>
 (function () {
   'use strict';
@@ -24,6 +25,9 @@
   document.documentElement.style.setProperty('--wood', `url(${t.wood})`); document.documentElement.style.setProperty('--grass', `url(${t.grass})`);
   const fit = () => { const k = Math.min(innerWidth / 400, innerHeight / 700); app.style.width = `${Math.min(innerWidth / k, 460)}px`; app.style.height = `${innerHeight / k}px`; app.style.transform = `translate(${(innerWidth - Math.min(innerWidth, 460 * k)) / 2}px, 0) scale(${k})`; };
   addEventListener('resize', fit); fit();
+  if (window.TU_Rooms.on) { online(window.TU_Rooms); return; }
+
+  /* ---------- on the same Wi-Fi: tools/arena-server.js ---------- */
   const post = (to, d) => fetch(to, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) });
   let line = null;
   function start(note = '') { sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); app.onclick = null; P.form(app, async (hero, code) => { try { const r = await post('/api/join', { code, hero }), d = await r.json(); if (!d.key) return d.say || 'That did not work. Try again.'; sessionStorage.setItem(KEY, d.key); localStorage.setItem(KEY, d.key); listen(d.key); return undefined; } catch { return 'The arena does not answer. Are you on the same Wi-Fi?'; } }, 'Join the arena', true, note); }
@@ -40,6 +44,48 @@
   const old = sessionStorage.getItem(KEY), other = localStorage.getItem(KEY);
   if (old) back(old); else if (other) fetch(`/api/known?key=${other}`).then((r) => r.json()).then((d) => { if (d.known && !d.open) { sessionStorage.setItem(KEY, other); listen(other); } else P_start(); }).catch(() => P_start()); else start();
   function P_start() { const keep = localStorage.getItem(KEY); start(); if (keep) localStorage.setItem(KEY, keep); }
+
+  /* ---------- online, with a room code: rooms/worker.js ---------- */
+  function online(R) {
+    const SEAT = 'theunknown.arena.seat', words = { none: 'There is no arena with that code. Look at the big screen again.', away: 'The big screen has no internet right now. Try again in a moment.', full: 'The arena is full, or a match is going on. Try again when it is over.', gone: 'The big screen has closed your seat. You can join again.', often: 'Too many tries. Wait a minute, then try again.', wrong: 'That did not work. Try again.', off: 'The arena can not be reached. Is this phone on the internet?' };
+    const cover = document.createElement('div'); cover.className = 'cover'; cover.hidden = true; document.body.append(cover);
+    const show = (head, text, button, act) => { cover.innerHTML = `<div class="ph"><h2>${head}</h2><p>${text}</p><button>${button}</button></div>`; cover.querySelector('button').onclick = act; cover.hidden = false; }, hide = () => { cover.hidden = true; };
+    const read = (box) => { try { const d = JSON.parse(box.getItem(SEAT)); return d && d.code && d.key ? d : null; } catch { return null; } };
+    let room = null, wakes = false;
+    const awake = () => { if (wakes && document.visibilityState === 'visible' && navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); }; document.addEventListener('visibilitychange', awake); // or the phone goes dark while everyone watches the big screen
+    function start(note = '', forget = true) {
+      if (forget) { sessionStorage.removeItem(SEAT); localStorage.removeItem(SEAT); } if (room) room.close(); room = null; wakes = false; hide(); app.onclick = null;
+      P.form(app, (hero, code) => sit({ code, key: R.key() }, hero), 'Join the arena', true, note);
+    }
+    // Takes a seat (with a hero), or goes back to the old one (without). Says what went wrong, or nothing
+    function sit(seat, hero, soft) {
+      return new Promise((done) => {
+        let view = null, wait = 0; if (room) room.close();
+        const fail = (word) => { clearTimeout(wait); room.close(); if (hero && !view) done(words[word]); else start(word === 'none' ? 'The arena has closed. You can join another one.' : words[word]); };
+        const cut = () => { clearTimeout(wait); wait = setTimeout(() => show('No connection', 'Looking for the arena...', 'Join another arena', () => start()), 1500); };
+        room = R.open(seat.code, () => (view ? { phone: seat.key } : { phone: seat.key, hero, soft }), {
+          got(d) {
+            clearTimeout(wait);
+            if (d.screen === false) { show('The big screen is gone', 'It lost its connection, or someone closed it. Waiting for it to come back...', 'Join another arena', () => start()); return; }
+            if (d.screen === true) return; // it is back, and sends what to show right away
+            if (d.full || d.gone) { fail(d.full ? 'full' : 'gone'); return; }
+            if (!view) { const s = JSON.stringify(seat); sessionStorage.setItem(SEAT, s); localStorage.setItem(SEAT, s); app.onclick = null; view = P.mount(app, (m) => { room.send({ msg: m }); }); wakes = true; awake(); done(); }
+            hide(); view.update(d);
+          },
+          down(n) { if (hero && !view) { if (n > 2) fail('off'); } else cut(); },
+          end(why) {
+            clearTimeout(wait);
+            if (why === 'open') start('', false); // another tab sits there
+            else if (why === 'replaced') show('You play in another tab', 'Your seat is open there.', 'Play here instead', () => { hide(); app.innerHTML = '<div class="ph"><h2>One moment...</h2></div>'; sit(seat); });
+            else fail(why);
+          },
+        });
+      });
+    }
+    // Reloaded, or the tab was closed: back to the same seat
+    const old = read(sessionStorage), other = read(localStorage);
+    if (old || other) { app.innerHTML = '<div class="ph"><h2>One moment...</h2></div>'; sit(old || other, null, !old); } else start();
+  }
 })();
 </script>
 </body>

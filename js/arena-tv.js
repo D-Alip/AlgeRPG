@@ -1,8 +1,8 @@
 /* AlgeRPG Arena: the big screen. Seats everyone, shows what happens in a round, and holds the connection to the phones.
-   Opened from the arena server, phones can join. Opened as a file, you play on this computer against computer players. */
+   On the web, phones join an online room with a code. From the arena server they join on the same Wi-Fi. Opened as a file, you play on this computer against computer players. */
 (function () {
   'use strict';
-  const A = window.TU_Arena, H = window.TU_ArenaHost, P = window.TU_ArenaPhone, Art = window.TU_Art, { Px, ramps: C } = window.TU_Pixel, esc = P.esc;
+  const A = window.TU_Arena, H = window.TU_ArenaHost, P = window.TU_ArenaPhone, R = window.TU_Rooms, Art = window.TU_Art, { Px, ramps: C } = window.TU_Pixel, esc = P.esc;
   const app = document.getElementById('app'), phoneBox = document.createElement('aside'), stage = document.createElement('main');
   const tiles = Art.tiles(); document.documentElement.style.setProperty('--wood', `url(${tiles.wood})`); document.documentElement.style.setProperty('--grass', `url(${tiles.grass})`);
   phoneBox.className = 'side'; phoneBox.hidden = true; app.append(stage, phoneBox);
@@ -34,19 +34,57 @@
   const hitPic = { ranger: 'arrow', magician: 'orb', tinkerer: 'gear' };
 
   /* ---------- the connection to the phones ---------- */
-  const net = { on: false, code: '', address: '', key: new Map(), id: new Map() }; // key of a phone <-> player
-  const post = (d) => fetch('/api/to', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) }).catch(() => {});
+  // On the same Wi-Fi through the arena server of this computer, or through an online room
+  const net = { on: false, code: '', address: '', way: '', key: new Map(), id: new Map() }; // key of a phone <-> player. way, only for a room: opening, open, lost, failed or moved
+  const post = (d) => (R.on ? toRoom(d) : fetch('/api/to', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) }).catch(() => {}));
+  function hear(d) {
+    const send = (key, view) => post({ key, view, gone: !!(view.gone || view.full) }), known = (key) => { const id = net.id.get(key), v = id && host.view(id); if (v) post({ key, id, view: v }); else send(key, { gone: true }); };
+    if (d.phones) for (const key of d.phones) known(key);
+    else if (d.back) known(d.back);
+    else if (d.join && net.id.has(d.join)) known(d.join);
+    else if (d.join) { const id = host.join(d.hero || {}); if (!id) { send(d.join, { full: true }); return; } net.key.set(id, d.join); net.id.set(d.join, id); host.tellAll(); }
+    else if (d.from && net.id.has(d.from)) host.from(net.id.get(d.from), d.msg);
+  }
   function connect() {
+    if (R.on) { openRoom(); return; }
     if (!/^http/.test(location.protocol) || !['localhost', '127.0.0.1'].includes(location.hostname)) return; // only the arena server on this computer
     const line = new EventSource('/api/tv');
     line.onmessage = (e) => {
       const d = JSON.parse(e.data);
-      if (d.code) { net.on = true; net.code = d.code; net.address = d.address; for (const f of d.phones) if (!net.id.has(f.key)) post({ key: f.key, view: { gone: true }, gone: true }); paint(); }
-      else if (d.join) { const id = host.join(d.hero || {}); if (!id) { post({ key: d.join, view: { full: true }, gone: true }); return; } net.key.set(id, d.join); net.id.set(d.join, id); host.tellAll(); }
-      else if (d.from && net.id.has(d.from)) host.from(net.id.get(d.from), d.msg);
+      if (d.code) { net.on = true; net.code = d.code; net.address = d.address; paint(); }
+      hear(d);
     };
     line.onerror = () => { net.on = false; };
   }
+
+  // The room on the internet. What happens at the same moment goes out in one message for all phones together
+  const SEAT = 'theunknown.arena.room'; let room = null, bundle = null;
+  function toRoom(d) {
+    if (!bundle) { bundle = { to: {}, out: [] }; queueMicrotask(() => { const b = bundle; bundle = null; if (room) room.send(b); }); }
+    bundle.to[d.key] = d.view; if (d.gone) bundle.out.push(d.key);
+  }
+  function openRoom(left = 5) {
+    let seat = null; try { seat = JSON.parse(sessionStorage.getItem(SEAT)); } catch { /* none yet */ }
+    if (!seat || !seat.code || !seat.key) seat = { code: R.code(), key: R.key() };
+    const way = (w) => { if (net.way === w) return; net.way = w; door(); };
+    if (room) room.close(); way('opening');
+    room = R.open(seat.code, () => ({ screen: seat.key }), {
+      got(d) { if (d.room) { sessionStorage.setItem(SEAT, JSON.stringify(seat)); net.on = true; net.code = seat.code; net.address = R.address(); way('open'); } hear(d); },
+      down(n) { if (net.on) way('lost'); else if (n > 2) { room.close(); way('failed'); } },
+      end(why) { net.on = false; if (why !== 'replaced') sessionStorage.removeItem(SEAT); if (why === 'taken' && left) openRoom(left - 1); else way(why === 'replaced' ? 'moved' : 'failed'); },
+    });
+  }
+  // What the big screen says about joining: in the lobby in full, during a match in a corner
+  function howTo() {
+    if (net.way === 'opening') return 'Opening a room for the phones...';
+    if (net.way === 'lost') return `No internet right now. Looking for room <b class="code">${net.code}</b> again...`;
+    if (net.way === 'failed' || net.way === 'moved') return `${net.way === 'moved' ? 'This room is open in another window now.' : 'There is no room for phones right now. You can still play on this computer.'} <button data-do="room">${net.way === 'moved' ? 'Open a new room' : 'Try again'}</button>`;
+    if (net.on) return `Join with your phone${R.on ? '' : ', on the same Wi-Fi'}: open <b class="addr">${esc(net.address)}</b> and type the code <b class="code">${net.code}</b>`;
+    return 'Every right answer makes your move count. Two players fight a duel, three to six play for stars.';
+  }
+  const corner = () => (net.way === 'lost' ? 'No internet. Looking for the room...' : net.way === 'moved' ? 'The phones moved to another window' : net.on ? `${esc(net.address)} code ${net.code}` : '');
+  function door() { const a = stage.querySelector('.howto'), b = stage.querySelector('.corner'); if (a) a.innerHTML = howTo(); if (b) b.innerHTML = corner(); const c = stage.querySelector('.hint'); if (c) c.textContent = hint(); }
+  const hint = () => (R.on ? (net.way === 'open' ? 'The phones can be anywhere. In different homes? Share this screen in a video call.' : '') : net.on ? '' : `To play with phones, ${/^http/.test(location.protocol) ? 'download the game and open start-arena.bat' : 'open start-arena.bat in the game folder instead'}.`);
 
   /* ---------- the match ---------- */
   let state = null, mine = null, phone = null, busy = false, spots = [], hp = [], last = '', since = 0, slow = '';
@@ -54,7 +92,7 @@
     phone: (id, v) => { if (id === mine) phone.update(v); else if (net.key.has(id)) post({ key: net.key.get(id), id, view: v }); },
     screen: (s) => { const k = `${s.phase}${s.turn}${s.players.map((p) => p.state).join()}`; if (k !== slow) { slow = k; since = Date.now(); } state = s; if (!busy) paint(); else marks(); },
     show: (before, log, after, lines) => { play(before, log).then(() => { busy = false; host.shown(); }); busy = true; },
-  });
+  }, { grace: R.on ? 1200 : 400 });
 
   function fit() {
     const side = !phoneBox.hidden, w = side ? 1690 : 1280, h = 720, k = Math.min(innerWidth / w, innerHeight / h);
@@ -73,10 +111,10 @@
   function lobby() {
     const seats = Array.from({ length: H.MOST }, (_, i) => state.players[i]);
     return `<section class="lobby">${Art.scene(0, 5)}<div class="sheet"><h1>AlgeRPG Arena</h1>
-      <p>${net.on ? `Join with your phone, on the same Wi-Fi: open <b class="addr">${esc(net.address)}</b> and type the code <b class="code">${net.code}</b>` : 'Every right answer makes your move count. Two players fight a duel, three to six play for stars.'}</p>
+      <p class="howto">${howTo()}</p>
       <div class="seats">${seats.map((p) => (p ? `<div class="seat">${Art.hero(p)}<b>${esc(p.name)}</b><span>${A.classes[p.cls].name}${p.bot ? ', computer' : ''}</span>${p.id === mine ? '' : `<button data-out="${p.id}" title="Send away">✕</button>`}</div>` : '<div class="seat empty"><span>Free seat</span></div>')).join('')}</div>
       <div class="row">${mine ? '' : '<button data-do="me">Play on this computer</button>'}<button data-do="bot" ${state.players.length >= H.MOST ? 'disabled' : ''}>Add a computer player</button><button class="main" data-do="start" ${state.players.length < 2 ? 'disabled' : ''}>${state.players.length < 2 ? 'Two players or more' : state.players.length === 2 ? 'Start the duel' : `Start with ${state.players.length}`}</button></div>
-      <p class="small">${net.on ? '' : `To play with phones, ${/^http/.test(location.protocol) ? 'download the game and open start-arena.bat' : 'open start-arena.bat in the game folder instead'}.`}</p></div></section>`;
+      <p class="small hint">${hint()}</p></div></section>`;
   }
   // Where everyone stands: half on the left, half on the right
   function places(n) {
@@ -94,7 +132,7 @@
   function field() {
     const n = state.players.length; spots = places(n); if (!busy) hp = state.players.map((p) => p.hp);
     const head = state.phase === 'last' ? 'Last question: the first right answer wins' : state.group ? `Round ${Math.min(state.round, state.rounds)} of ${state.rounds}` : `Duel, round ${state.round}`;
-    return `<section class="field">${Art.scene(1, 7)}<div class="floor"></div><header><b>${head}</b>${net.on ? `<span>${esc(net.address)} code ${net.code}</span>` : ''}</header>${state.players.map(fighter).join('')}<div class="fx"></div><div class="caption"></div><div class="late"></div></section>`;
+    return `<section class="field">${Art.scene(1, 7)}<div class="floor"></div><header><b>${head}</b><span class="corner">${corner()}</span></header>${state.players.map(fighter).join('')}<div class="fx"></div><div class="caption"></div><div class="late"></div></section>`;
   }
   function paint() {
     // While a round is played the plates still show how it was before; the news comes when it is over
@@ -110,6 +148,7 @@
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.away) { host.leave(b.dataset.away); late(); }
     else if (b.dataset.out) { const k = net.key.get(b.dataset.out); host.leave(b.dataset.out); if (k) { post({ key: k, view: { gone: true }, gone: true }); net.key.delete(b.dataset.out); net.id.delete(k); } }
+    else if (b.dataset.do === 'room') { sessionStorage.removeItem(SEAT); openRoom(); }
     else if (b.dataset.do === 'me') { openPhone(); b.disabled = true; } else if (b.dataset.do === 'bot') host.addBot(); else if (b.dataset.do === 'start') host.start(); else if (b.dataset.do === 'again') host.again();
   };
 

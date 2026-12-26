@@ -76,7 +76,7 @@
   /* on.phone(id, view): something new for one phone. on.screen(state): something new for the big screen.
      on.show(before, log, after): the round is played, show it, then call shown(). */
   function Host(on, opt = {}) {
-    const rnd = opt.rnd || Math.random, later = opt.later || ((f, ms) => setTimeout(f, ms)), now = opt.now || (() => Date.now()), seconds = opt.seconds || Q.SECONDS, tries = opt.tries || 60;
+    const rnd = opt.rnd || Math.random, later = opt.later || ((f, ms) => setTimeout(f, ms)), now = opt.now || (() => Date.now()), seconds = opt.seconds || Q.SECONDS, tries = opt.tries || 60, grace = opt.grace || 400; // grace: an answer in the last moment still has to travel
     let list = [], phase = 'lobby', m = null, turn = 0, log = [], S = {}, lastQ = null, serial = 0, ends = 0, no = 0, old = null; // old: how it was before the round that is being shown
     const by = (id) => list.find((p) => p.id === id), people = () => list.filter((p) => !p.bot), at = (id) => m.players.findIndex((p) => p.id === id);
 
@@ -99,7 +99,7 @@
       for (const p of list) S[p.id] = { q: Q.make(p.level, rnd), given: false, right: false, quick: false, pick: null, tries: 0, note: '', from: now() };
       tellAll();
       later(() => { if (turn === mine && phase === 'solve') { const mix = B.plan(m, tries, rnd); list.forEach((p) => { S[p.id].mix = mix[at(p.id)]; if (p.bot) botTurn(p); }); } }, 30);
-      later(() => { if (turn === mine && phase === 'solve') { for (const p of list) if (!S[p.id].given) settle(p, false, true); } }, seconds * 1000 + 400);
+      later(() => { if (turn === mine && phase === 'solve') { for (const p of list) if (!S[p.id].given) settle(p, false, true); } }, seconds * 1000 + grace);
     }
     function botTurn(p) {
       const mine = turn, s = S[p.id]; if (s.pick) return;
@@ -146,7 +146,7 @@
       for (const p of list) S[p.id] = { q: Q.make(p.level, rnd), given: !lastQ.in.includes(p.id), right: false, note: '', from: now() };
       tellAll();
       for (const id of lastQ.in) { const p = by(id); if (p.bot) later(() => { if (turn === mine && !lastQ.done && !S[id].given) lastAnswer(p, rnd() < B.RIGHT); }, opt.fast ? 0 : 7000 + rnd() * 15000); }
-      later(() => { if (turn === mine && phase === 'last' && !lastQ.done) lastRound(); }, seconds * 1000 + 400);
+      later(() => { if (turn === mine && phase === 'last' && !lastQ.done) lastRound(); }, seconds * 1000 + grace);
     }
     function lastAnswer(p, right) {
       S[p.id].given = true; S[p.id].right = right;
