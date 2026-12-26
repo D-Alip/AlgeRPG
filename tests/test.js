@@ -1,6 +1,7 @@
 /* Run with:  node tests\test.js
-   One part only: node tests\test.js math | rage | plain | help | rules | saving | players
-   Checks the math on thousands of made problems, then lets pretend players fight through the forest. */
+   One part only: node tests\test.js math | rage | plain | help | rules | dodge | fights | saving
+   Checks the math on thousands of made problems, then the gear, the shop and the saves, and lets random moves fight to find faults.
+   It says nothing about how hard the game is. */
 'use strict';
 const JS = '../js/';
 const M = require(JS + 'math.js');
@@ -10,15 +11,22 @@ const G = require('../js/rage.js');
 const P = require('../js/plain.js');
 const H = require('../js/help.js');
 const O = require('../js/online.js');
+const I = require('../js/items.js');
+const S = require('../js/shop.js');
+const F = require('../js/fight.js');
+const Q = require('../js/dodge.js');
 
 const only = process.argv[2], part = (name) => !only || only === name;
+// The parts math, rage, plain and help can be split by kind of problem: node tests\test.js help 1/3, help 2/3 and help 3/3 together check everything
+const share = /^(\d+)\/(\d+)$/.exec(process.argv[3] || ''), types = share ? M.types.filter((_, i) => i % share[2] === share[1] - 1) : M.types;
+if (share && !(share[1] >= 1 && +share[1] <= +share[2])) throw new Error('there is no share ' + share[0]);
 let checks = 0, failed = 0;
 const ok = (cond, what) => { checks++; if (!cond) { failed++; if (failed <= 25) console.log('  FAILED: ' + what); } };
 const plain = (html) => html.replace(/<sup>(\d)<\/sup>/g, '^$1').replace(/<[^>]+>/g, '');
 const rng = M.rngFrom(20261224);
 
 /* ---------- 1. made problems ---------- */
-if (part('math')) for (const type of M.types) {
+if (part('math')) for (const type of types) {
   for (let n = 0; n < 3000; n++) {
     const p = M.make(type, rng, n % 2 === 0);
     if (p.numbers) {
@@ -104,7 +112,7 @@ const told = (e, at) => {
 };
 if (part('plain')) {
   const spells = Object.values(D.spells);
-  for (const type of M.types) for (let n = 0; n < 3000; n++) {
+  for (const type of types) for (let n = 0; n < 3000; n++) {
     const p = M.make(type, rng, n % 2 === 0);
     if (p.numbers) {
       const [a, b] = p.numbers, e = P.numbers(p), all = told(e, type + ' ' + p.answer);
@@ -138,7 +146,7 @@ if (part('plain')) {
 /* ---------- 3b. Rage: every easy question has one right answer, and it can be checked ---------- */
 const poly = (html) => M.parse(plain(html)).poly, longest = {};
 const value = (html) => M.parseNumbers(plain(html)).values[0];
-if (part('rage')) for (const type of M.types) {
+if (part('rage')) for (const type of types) {
   for (let n = 0; n < 3000; n++) {
     const p = M.make(type, rng, n % 2 === 0), list = G.pieces(p, 0, p.roots || [], rng), label = 'rage ' + (p.numbers ? p.answer : plain(M.polyHTML(p.poly)));
     const asks = list.flatMap((x) => x.asks);
@@ -175,7 +183,7 @@ if (part('rage')) console.log('Most questions in one Rage: ' + Object.entries(lo
 if (part('help')) {
   const few = {}, status = (p, i, left, text) => (p.numbers ? M.checkPair(p, text) : p.stages[i] ? M.checkStage(p.stages[i], text, i < p.stages.length - 1) : M.checkRoots(p, left, text)).status;
   const good = (s) => s === 'right' || s === 'full';
-  for (const type of M.types) for (let n = 0; n < 2500; n++) {
+  for (const type of types) for (let n = 0; n < 2500; n++) {
     const p = M.make(type, rng, n % 2 === 0), name = type + ' ' + (p.numbers ? p.answer : plain(M.polyHTML(p.poly)));
     const spots = p.numbers ? [[0, []]] : p.stages.map((_, i) => [i, p.roots]).concat(p.roots.map((_, k) => [p.stages.length, p.roots.slice(k)]));
     for (const [i, left] of spots) {
@@ -206,199 +214,130 @@ if (part('help')) {
   console.log('Could not be swapped (small already), of about 2500 to 10000: ' + Object.entries(few).filter(([k]) => k.startsWith('swap')).map(([k, v]) => k.slice(5) + ' ' + v).join(', '));
 }
 
-/* ---------- 4. every item, class and enemy points at things that exist ---------- */
-for (const [cls, c] of Object.entries(D.classes)) {
-  const hero = R.newHero(cls), mine = Object.values(D.attacks).filter((a) => a.cls === cls);
-  ok(mine.map((a) => a.level).sort().join() === '1,2,3,4,5', cls + ' learns one attack per level');
-  ok(R.attacksKnown(hero).length === 1, cls + ' starts with one attack');
-  ok(c.line && c.gets && c.origin.includes('{child}') && c.origin.length < 340 && c.help.how && c.help.cost <= D.rules.furyMax && c.colors.length === 3, cls + ' has its texts');
-  const v = R.stats(hero); ok(Object.values(v).every(Number.isFinite), cls + ' stats');
-  for (const id of Object.keys(D.items)) { const it = R.itemFor(hero, id); ok(it.name && it.line && (D.items[id].slot !== 'weapon' || cls === 'barbarian' || it.name !== D.items[id].name), `${cls} has a name for ${id}`); }
-}
-for (const [id, it] of Object.entries(D.items)) {
-  const hero = R.newHero(), before = R.stats(hero);
-  R.equip(hero, id);
-  const after = R.stats(hero);
-  ok(Object.values(after).every(Number.isFinite), id + ' stats are numbers');
-  if (id !== 'club') ok(JSON.stringify(before) !== JSON.stringify(after), id + ' changes something');
-  ok(it.line && it.name, id + ' has texts');
-}
-for (const e of Object.values(D.enemies)) for (const table of [e.types].concat(e.phases || [])) for (const t of Object.keys(table)) ok(M.types.includes(t), 'enemy type ' + t);
-ok(D.steps.length === 12 && D.steps.filter((s) => s.kind === 'road').length === 8, '12 steps, 8 on the road');
-
-for (const [id, a] of Object.entries(D.attacks)) ok(a.cost <= D.rules.furyMax && a.name && a.line && D.classes[a.cls] && (a.bonus || a.pal || a.later || a.miss || a.shield), id + ' can be paid for and does something');
-
-/* ---------- 4b. pace, and endless mode with its cap ---------- */
+/* ---------- 4. classes, gear, creatures and the road: everything points at things that exist ---------- */
+const STATS = Object.keys(D.stats), byName = (n) => I.byName[n].id;
+const wearing = (cls, ...names) => { const h = R.newHero(cls); for (const n of names) { R.own(h, byName(n)); ok(R.equip(h, byName(n)) !== false && Object.values(h.wear).includes(byName(n)), cls + ' wears ' + n); } R.rest(h); return h; };
 if (part('rules')) {
-  const hero = R.newHero();
-  ok(R.timed(hero) && R.timeFor(hero, 60) === 60, 'standard pace');
-  hero.pace = 'relaxed'; ok(R.timed(hero) && R.timeFor(hero, 60) === 120 && R.dodgeTime(hero, D.enemies.boar) === 3.2 * 1.5, 'relaxed pace');
-  hero.pace = 'leisure'; hero.step = 11; ok(!R.timed(hero), 'a leisure run has no timer');
-  ok(R.trainingFor(hero).join() === 'might,vigor' && !R.potionsFor(hero).includes('sand'), 'a leisure run trains and sells nothing for the clock');
-  ok(R.shop(hero).length > 5 && !R.shop(hero).some((id) => D.items[id].timed), 'nor does the shop');
-  for (let i = 0; i < 2000; i++) for (const f of R.loot(hero, R.enemyFor(['boar', 'stag', 'hydra'][i % 3], hero), rng)) ok(f.item ? !D.items[f.item].timed : f.potion !== 'sand', 'nor what a monster guards');
-  for (const [id, it] of Object.entries(D.items)) { // marked timed: helps only against the clock (the rapier's attack is a small extra)
-    const only = Object.keys(it.add).length && Object.keys(it.add).every((k) => ['time', 'dodge', 'window'].includes(k));
-    ok(!!it.timed === (only || id === 'rapier'), id + ' marked right');
+  for (const [cls, c] of Object.entries(D.classes)) {
+    const hero = R.newHero(cls), mine = Object.values(D.attacks).filter((a) => a.cls === cls), v = R.stats(hero);
+    ok(mine.map((a) => a.level).sort().join() === '1,2,3,4,5', cls + ' learns one skill per level');
+    ok(R.attacksKnown(hero).length === 1 && hero.wear.main && I.byId[hero.wear.main].rarity === 0, cls + ' starts with one skill and a plain weapon');
+    ok(c.line && c.origin.includes('{child}') && c.origin.length < 340 && c.help.how && c.help.cost <= D.rules.furyMax && c.colors.length === 3 && c.trait.name && c.trait.line && c.power.name && c.power.more, cls + ' has its texts');
+    ok(STATS.every((k) => c.points[k] >= 0) && [v.attack, v.hp, v.time, v.lucky, v.gold, v.dodge, v.shield].every(Number.isFinite), cls + ' stats');
+    hero.level = 5; hero.free = 4; for (const k of STATS) { const b = R.stats(hero)[k]; if (hero.free) { R.givePoint(hero, k); ok(R.stats(hero)[k] === b + 1, 'a point in ' + k); } }
+    ok(hero.free === 0 && (R.givePoint(hero, 'luck'), hero.free === 0), 'no more points than levels');
   }
+  for (const [id, a] of Object.entries(D.attacks)) ok(a.cost <= D.rules.furyMax && a.name && a.line && !/undefined/.test(a.line) && D.classes[a.cls], id + ' can be paid for and says what it does');
+  // gear
+  ok(I.items.length === 339 && new Set(I.items.map((i) => i.id)).size === 339 && new Set(I.items.map((i) => i.name)).size === 339 && new Set(I.items.map((i) => i.n)).size === 339, '339 things, each with its own name and number');
+  const code = ['rules', 'fight', 'game'].map((f) => require('fs').readFileSync(__dirname + '/../js/' + f + '.js', 'utf8')).join('\n');
+  for (const it of I.items) {
+    const h = R.newHero(I.casters && it.kind === 'arcane' ? 'magician' : 'thief'), before = JSON.stringify(R.stats(h)), first = h.wear.main; if (it.type === 'off' || it.type === 'shield' || it.type === 'comp') { if (!R.cantWear(h, it.id)) R.equip(h, it.id); } else R.equip(h, it.id);
+    ok(it.words.length > 0 && it.price > 0 && it.rarity >= 0 && it.rarity <= 4 && it.place >= 0 && it.place <= 3 && R.SLOTS.includes(it.slot) && it.type && !/undefined|NaN/.test(it.words.join()), it.name + ' has all it needs');
+    if (h.wear[it.slot] === it.id && it.id !== first) ok(JSON.stringify(R.stats(h)) !== before, it.name + ' changes something');
+    for (const k of Object.keys(it.code || {})) ok(new RegExp('(does|own|d)\\.' + k + '\\b').test(code), it.name + ': its effect "' + k + '" has rules');
+    ok(!it.effect || Object.keys(it.code || {}).length, it.name + ' promises something without rules');
+  }
+  const two = wearing('barbarian', 'Iron Sword', 'Wooden Shield'); R.own(two, byName('Siege Hammer')); R.equip(two, byName('Siege Hammer')); ok(two.wear.off === null && R.cantWear(two, byName('Wooden Shield')), 'a heavy weapon needs both hands');
+  const packed = R.pack(I.items.map((i) => i.id)); ok(R.unpack(packed).length === 339 && packed.length <= 40 && packed.every((x) => x.length <= 40), 'all things at once fit into a saved bag');
+  // the shop: better odds farther on, and the longer nothing rare came the better they get
+  for (let p = 0; p < 4; p++) {
+    let miss = S.fresh(); const seen = [0, 0, 0, 0, 0];
+    for (let n = 0; n < 6000; n++) seen[I.rarities.indexOf(S.draw(miss, p, rng))]++;
+    seen.total = seen.reduce((a, b) => a + b, 0); for (const r of ['uncommon', 'rare']) { const want = S.chance[p][r] * 6000; ok(Math.abs(seen[I.rarities.indexOf(r)] - want) < want * 0.25 + 12, `${r} in place ${p}: ${seen[I.rarities.indexOf(r)]} instead of ${want}`); }
+    ok(seen.total === 6000 && seen[0] > seen[3], 'the shop draws in place ' + p + ': ' + seen.join('/'));
+    console.log('Shop in ' + D.sections[p].name + ', of 6000: ' + I.rarities.map((r, i) => r + ' ' + seen[i]).join(', '));
+  }
+  for (let n = 0; n < 1500; n++) {
+    const h = R.newHero(Object.keys(D.classes)[n % 5]); h.way = Math.floor(rng() * 33); const list = R.shop(h, rng);
+    ok(list.length > 0 && list.length <= 12 && new Set(list).size === list.length && list.every((id) => I.byId[id] && !R.owned(h).includes(id)), 'a shop with different things you don\'t have');
+    ok(list.join() === R.shop(h, rng).join(), 'it stays the same until something happens');
+    if (n < 300) for (const f of R.loot(h, R.guardian(D.sections[R.sectionOf(h.way)].big, h), rng)) ok(f.item ? !!I.byId[f.item] : D.potions[f.potion] && f.count > 0, 'what a guardian leaves');
+  }
+  const calm = R.newHero('ranger'); calm.pace = 'leisure'; calm.way = 20; for (let n = 0; n < 400; n++) { calm.shelf = null; calm.miss = S.fresh(); ok(!R.shop(calm, rng).some((id) => I.byId[id].timed), 'a leisure run sells nothing for the clock'); } ok(!R.potionsFor(calm).includes('sand') && !R.timed(calm), 'and has no timer');
+  // creatures and the road
+  ok(D.steps.length === 32 && R.STEPS === 32 && [7, 15, 23, 31].every((i) => D.enemies[D.steps[i].enemy].guardian) && D.steps.filter((s) => s.kind === 'beast').length === 16, '32 steps: 16 creatures, 4 guardians, the rest road');
+  for (const [i, s] of D.steps.entries()) if (s.kind === 'road') { ok(s.name && s.scene && M.types.includes(s.type) && s.time >= 30, 'road step ' + (i + 1)); const p = M.make(s.type, rng, s.easy); if (p.stages) ok(p.stages.every((st) => D.spells[st.spell].section <= R.sectionOf(i)), 'step ' + (i + 1) + ' asks only what is known there'); }
+  for (let p = 0; p < 4; p++) ok(R.beasts(p).length === 6, 'six creatures in place ' + p);
+  for (const [id, e] of Object.entries(D.enemies)) { ok(e.name && e.intro && (e.guardian || e.wisp || (e.place >= 0 && e.place <= 3)), id + ' has its texts'); }
+  for (const [id, e] of Object.entries(D.effects)) ok(e.name && e.line && e.helps, id + ' says what it does and what helps');
+  for (let n = 0; n < 6000; n++) { const h = R.newHero(Object.keys(D.classes)[n % 5]), p = n % 4; h.way = p * 8 + 3; const m = R.meet(p, h, rng), f = R.foe(m.id, h, m.fx); ok(D.enemies[m.id].place === p && f.fx.length <= (p < 2 ? 1 : 2) + 1 && new Set(f.fx).size === f.fx.length && f.hp === f.max && Number.isInteger(f.damage) && !/undefined/.test(f.name), 'a creature of the right place: ' + f.name); const t = R.nextType(h, f, rng); ok(M.make(t, rng).stages.every((st) => D.spells[st.spell].section <= p), f.name + ' asks only what is known there: ' + t); }
+  // pace, and what hunts and endless mode pay: a fixed amount of XP, gold without end
+  const hero = R.newHero('thief'); ok(R.timed(hero), 'standard pace'); const t60 = R.timeFor(hero, 60); hero.pace = 'relaxed'; ok(Math.abs(R.timeFor(hero, 60) - 2 * t60) <= 1, 'relaxed: twice the time');
   D.sections.forEach((s, i) => {
-    const o = R.offer(i), all = R.extraOf(i);
-    ok(all.xp === Math.round(o.xp * 0.25) && all.gold === Math.round(o.gold * 0.25), s.name + ': 25% on top');
-    for (let n = 0; n < 400; n++) { // any mix of wisps and creatures pays exactly that, and says once that it is over
-      const h = R.newHero(Object.keys(D.classes)[n % 5]); if (n % 3 === 0) h.gear.charm = 'acorn'; // some find more gold in everything
-      let xp = 0, gold = 0, ends = 0, after = 0, count = 0;
-      for (let k = 0; k < 40; k++) {
-        const before = R.extraLeft(h, i), p = R.payExtra(h, i, D.endless[['small', 'big', 'wisp'][Math.floor(rng() * 3)]]), left = R.extraLeft(h, i);
-        ok(p.xp >= 0 && p.gold >= 0 && before.xp - left.xp === p.xp && before.gold - left.gold === p.gold, s.name + ': what is left adds up');
-        if (ends) after += p.xp + p.gold; else count++;
-        if (p.last) { ends++; ok(left.none && !left.xp && !left.gold, s.name + ': nothing left at the end'); }
-        xp += p.xp; gold += p.gold;
-      }
-      ok(xp === all.xp && gold === R.goldFor(h, all.gold) && ends === 1 && after === 0 && count >= 3, `${s.name}: ${xp} XP and ${gold} gold of ${all.xp} and ${all.gold}, told ${ends} times`);
+    const all = R.extraOf(i);
+    for (let n = 0; n < 300; n++) {
+      const h = R.newHero(Object.keys(D.classes)[n % 5]); let xp = 0, ends = 0, after = 0;
+      for (let k = 0; k < 60; k++) { const p = R.payExtra(h, i, D.endless[['small', 'big', 'wisp'][Math.floor(rng() * 3)]]); if (ends) after += p.xp; if (p.last) { ends++; ok(R.extraLeft(h, i).none, s.name + ': nothing left at the end'); } xp += p.xp; }
+      ok(xp === all.xp && ends === 1 && after === 0, `${s.name}: ${xp} XP of ${all.xp}, told ${ends} times`);
     }
-    let was = null; // the run gets tougher, and every fourth creature is the big one
-    for (let n = 0; n < 12; n++) {
-      const e = R.endlessFoe(i, n, R.newHero());
-      ok(e.name === D.enemies[n % 4 === 3 ? s.big : s.small].name && e.hp === e.max && e.hp > 0 && Number.isInteger(e.damage), s.name + ' creature ' + n);
-      for (const t of Object.keys(e.phases ? Object.assign({}, ...e.phases) : e.types)) { ok(M.types.includes(t), 'type ' + t); ok(M.make(t, rng).stages.every((st) => D.spells[st.spell].section <= i), s.name + ': only attacks you can know there: ' + t); }
-      if (!e.big) { if (was) ok(e.hp > was.hp && e.damage >= was.damage, s.name + ' gets tougher'); was = e; }
-    }
-    console.log(`${s.name}: road ${o.xp} XP, ${o.gold} gold; extra ${all.xp} XP, ${all.gold} gold`);
+    let was = null; for (let n = 0; n < 12; n++) { const e = R.endlessFoe(i, n, R.newHero('thief'), { id: R.beasts(i)[0], fx: [] }, rng); ok(e.big === (n % 4 === 3) || !!e.big === (n % 4 === 3), s.name + ' every fourth is the big one'); if (!e.big) { if (was) ok(e.max > was.max && e.damage >= was.damage, s.name + ' gets tougher'); was = e; } }
   });
 }
 
-/* ---------- 5. pretend players ---------- */
-// How much better a player does on a problem with the class's help
-const helped = { rage: () => 1, sight: (r) => 0.7 + 0.3 * r, track: (r) => 0.6 + 0.4 * r, swap: (r) => 0.45 + 0.55 * r, bench: (r) => 0.8 + 0.2 * r };
-function fight(hero, id, skill, foe) {
-  const e = foe || R.enemyFor(id, hero), s = R.stats(hero), c = D.rules, help = D.classes[hero.cls].help;
-  let best = 0, rages = 0, streak = 0, moves = e.moves, counter = false, seconds = 0, forgive = s.forgive, turns = 0, armed = null, guard = null, pals = [], potion = false;
-  const knows = R.attacksKnown(hero), pay = (a) => R.addFury(hero, -a.cost);
-  // Uses its power when it has it: holds the enemy back when that matters, otherwise hits harder. It forgets now and then.
-  const usePower = (power) => {
-    if (rng() > skill.fury) return;
-    const can = knows.map((id) => D.attacks[id]).filter((a) => hero.fury >= a.cost);
-    const shield = can.find((a) => !a.bonus && !a.pal);
-    if (shield && !guard && moves === 1 && hero.hp < s.hp * 0.6 && !(shield.shield && forgive > 1)) { pay(shield); if (shield.shield) forgive += shield.shield; else { guard = shield; moves += shield.later || 0; } return; }
-    const pal = can.find((a) => a.pal && pals.filter((p) => p.a === a).length < a.pal.most && (a.pal.wait || e.hp > e.max * 0.3));
-    if (pal && rng() < 0.6) { pay(pal); pals.push({ a: pal, ...pal.pal }); return; }
-    if (armed) return;
-    const heal = can.find((a) => a.heal); if (heal && hero.hp < s.hp * 0.7) { pay(heal); armed = { a: heal, n: 0 }; return; }
-    const hits = knows.map((id) => D.attacks[id]).filter((a) => a.bonus && !a.heal && !a.steal && !a.still), top = hits[hits.length - 1];
-    if (can.includes(top) && (top.cost < 6 || power >= 1)) { pay(top); armed = { a: top, n: 0 }; }
-  };
-  const hurt = (n) => {
-    hero.hp -= n;
-    if (hero.hp > 0 && hero.hp < s.hp * 0.35 && hero.potions.draught > 0) { hero.potions.draught--; hero.hp = Math.min(s.hp, hero.hp + 30); }
-  };
-  const attack = (heads) => {
-    const blows = e.id === 'hydra' ? Math.max(1, heads) : e.blows;
-    let clean = true;
-    R.gain(hero, 'attacked');
-    for (let b = 0; b < blows; b++) {
-      if (guard && b < (guard.miss || 0)) continue;
-      seconds += 2;
-      const p = Math.min(0.98, skill.dodge + s.dodge * 0.18 - (3.2 - e.quick) * 0.12);
-      if (rng() < p) continue;
-      clean = false;
-      if (forgive > 0) { forgive--; continue; }
-      hurt(R.blowDamage(hero, e, !!(guard && guard.soften))); R.gain(hero, 'hurt');
-      if (e.regrow) e.hp = Math.min(e.max, e.hp + e.regrow);
-    }
-    if (clean) { counter = true; e.hp -= s.reflect; R.gain(hero, 'dodge'); }
-    moves = e.moves; guard = null;
-  };
-  const palsAct = () => { for (const p of pals.slice()) { if (p.fresh) { p.fresh = false; continue; } p.moves--; if (!p.wait || p.moves <= 0) { const d = R.palDamage(hero, p.part); e.hp -= d; best = Math.max(best, d / e.max); } if (p.moves <= 0) pals.splice(pals.indexOf(p), 1); } };
-  while (e.hp > 0 && hero.hp > 0 && turns < 400) {
-    const p = M.make(R.nextType(hero, e, rng), rng);
-    let heads = p.roots.length, on = false, late = 0, slips = 0;
-    const tasks = p.stages.map((st) => ({ power: D.spells[st.spell].power, time: st.time }))
-      .concat(p.roots.map((k) => ({ power: c.rootPower, time: c.rootTime, root: true, double: k.double })));
-    for (const t of tasks) {
-      for (;;) {
-        turns++;
-        const raging = on && help.id === 'rage';
-        if (rng() < (on ? helped[help.id](skill.right) : skill.right)) {
-          let swift = !on && rng() < Math.min(0.95, skill.swift + (s.time - 1) * 0.35 + (s.window - 1 / 3));
-          seconds += raging ? 14 : t.time * (swift ? 0.25 : 0.55);
-          usePower(t.power);
-          const a = armed && armed.a; if (a && a.swift) swift = true;
-          const extra = a ? R.hitBonus(a, { n: armed.n, streak, clean: !slips, low: e.hp < e.max / 2 }) : 0;
-          const dmg = R.damage(hero, { power: t.power, swift, streak, root: t.root, double: t.double, counter, fury: extra + (raging ? 0.3 : 0) });
-          e.hp -= dmg; best = Math.max(best, dmg / e.max);
-          if (a) {
-            if (a.heal) hero.hp = Math.min(s.hp, hero.hp + Math.round(dmg * a.heal));
-            if (a.burn) pals.push({ a, ...a.burn, fresh: true });
-            if (a.later) moves += a.later;
-            if (++armed.n >= a.hits) armed = null;
-          }
-          palsAct();
-          if (!raging) R.gain(hero, 'right', { swift, streak });
-          counter = false; streak++;
-          if (t.root) heads--;
-          break;
-        }
-        seconds += t.time * 0.4; streak = 0; slips++;
-        hurt(R.slipDamage(hero, e)); R.gain(hero, 'slip');
-        if (!on && hero.fury >= help.cost && rng() < skill.rage) { R.addFury(hero, -help.cost); on = true; rages++; }
-        if (hero.hp <= 0) break;
+/* ---------- 4a. pages: every file they ask for is there, and the arena server on your own Wi-Fi hands it out ---------- */
+if (part('rules')) {
+  const fs = require('fs'), root = __dirname + '/../', served = fs.readFileSync(root + 'tools/arena-server.js', 'utf8').match(/for \(const f of \[([^\]]+)\]/)[1].match(/[\w-]+/g);
+  for (const page of ['index.html', 'arena.html', 'phone.html']) {
+    const list = [...fs.readFileSync(root + page, 'utf8').matchAll(/<script src="js\/([\w-]+)\.js/g)].map((m) => m[1]), at = (f) => list.indexOf(f);
+    for (const f of list) { ok(fs.existsSync(root + 'js/' + f + '.js'), page + ' asks for ' + f); if (page !== 'index.html') ok(served.includes(f), 'the arena server hands out ' + f); }
+    ok(at('math') >= 0 && at('data') < at('items') && at('items') < at('shop') && at('shop') < at('rules'), page + ' loads its files in the right order');
+  }
+}
+
+/* ---------- 4b. the questions for dodging: one right answer, and harder ones farther on ---------- */
+if (part('dodge')) {
+  const calc = (t) => Function('return ' + t.replace(/−/g, '-').replace(/×/g, '*').replace(/÷/g, '/'))(); let words = 0;
+  for (let step = 1; step <= 7; step++) for (let n = 0; n < 6000; n++) {
+    const q = Q.question(step, n % 5 ? n % 4 : null, n % 3, rng), at = `dodge ${step}: ${q.text} -> ${q.answer} of ${q.choices}`;
+    ok(q.choices.includes(q.answer) && new Set(q.choices).size === q.choices.length && q.choices.length >= 2 && q.choices.length <= 4 && q.choices.every((c) => Number.isInteger(c) && c >= 0), at);
+    if (q.words) { words++; continue; }
+    const [l, r] = q.text.includes('?') ? q.text.replace('?', q.answer).split('=') : [q.text, String(q.answer)]; ok(calc(l) === calc(r), at + ' is right');
+    if (q.text.includes('?')) ok(q.choices.filter((c) => { const [a, b] = q.text.replace('?', c).split('='); return calc(a) === calc(b); }).length === 1, at + ' has one right answer');
+  }
+  for (let p = 0; p < 4; p++) for (let n = 0; n < 15; n++) ok(R.dodgeStep(n, p) >= R.dodgeStep(n + 1, p) && (p === 3 || R.dodgeStep(n, p) <= R.dodgeStep(n, p + 1)), 'Nimbleness makes it easier, the road makes it harder');
+  console.log('Dodge questions in words: ' + words);
+}
+
+/* ---------- 5. fights with random moves and random gear: they end, and every number stays where it belongs ---------- */
+if (part('fights')) {
+  const ended = {}; let turns = 0;
+  for (let n = 0; n < 9000 && failed < 5; n++) {
+    const cls = R.pick(Object.keys(D.classes), rng), h = R.newHero(cls); h.level = 1 + Math.floor(rng() * 9); h.free = h.level - 1; while (h.free) R.givePoint(h, R.pick(STATS, rng));
+    h.way = Math.floor(rng() * 32); h.pace = R.pick(Object.keys(D.paces), rng);
+    for (const s of R.SLOTS) if (rng() < 0.8) { const it = R.pick(I.items.filter((i) => i.slot === s), rng); if (!R.cantWear(h, it.id)) R.equip(h, it.id); }
+    R.rest(h); const p = R.sectionOf(h.way), roll = rng(), m = R.meet(p, h, rng);
+    const foe = roll < 0.3 ? R.guardian(D.sections[p].big, h) : roll < 0.4 ? R.foe('wisp', h) : roll < 0.5 ? R.endlessFoe(p, Math.floor(rng() * 30), h, null, rng) : R.foe(m.id, h, m.fx), B = F.begin(h, foe, { rng });
+    const at = (w) => `${cls} against ${foe.name}, turn ${B.turn}, ${w}`;
+    const see = (list, w) => { for (const e of list) ok(Number.isInteger(e.me) && Number.isInteger(e.it) && e.me >= 0 && e.it >= 0 && !/undefined|NaN/.test(e.text + (e.words || '')), at(w + ' ' + JSON.stringify(e)));
+      ok(Number.isInteger(h.hp) && h.hp >= 0 && h.hp <= F.st(B).hp && Number.isInteger(h.fury) && h.fury >= 0 && h.fury <= 8 && Number.isInteger(foe.hp) && foe.hp >= 0 && foe.hp <= foe.max && Number.isInteger(h.gold) && h.gold >= 0 && !(B.heads < 0 || B.heads > 9), at(w + ': numbers')); };
+    while (!B.over && B.turn < 400) {
+      turns++;
+      if (!B.choice) { const can = R.attacksKnown(h).filter((id) => !F.cant(B, id)), ids = can.length && rng() < 0.6 ? [R.pick(can, rng)] : []; ok(F.each(B, ids) > 0, at('a hit does something')); for (const k of [0, 1, 2]) ok(F.intent(B, k).kind, at('its plan')); F.choose(B, ids); }
+      const two = F.double(B);
+      for (const k of two ? [0, 1] : [0]) {
+        if (B.over) break;
+        const q = k ? F.second(B) : F.problem(B), all = q.stages.length + q.roots.reduce((a, r) => a + (r.double ? 2 : 1), 0), sec = F.seconds(B, q, !!k); ok(sec >= 30, at('time to solve'));
+        let clean = true; if (rng() < 0.3) { clean = false; see(F.slip(B, { move: rng() < 0.5 }), 'mistake'); }
+        if (B.over) break;
+        if (rng() < 0.8) see(F.strike(B, { n: all, all, roots: q.roots.length, clean, swift: clean && rng() < 0.3, left: rng() * sec, two: !!k }), 'hit'); else if (two) see(F.strike(B, { missed: true, all, two: !!k }), 'miss');
       }
-      if (e.hp <= 0 || hero.hp <= 0) break;
-      if (on && help.id === 'rage') late++; else if (--moves <= 0) attack(heads);
-      if (e.hp <= 0 || hero.hp <= 0) break;
+      if (two) B.choice = null;
+      if (!B.over) see(F.beside(B), 'beside');
+      if (!B.over) { const a = F.attack(B); if (a.kind !== 'none') { a.blows.forEach((b, i) => { if (!b.misses && h.hp > 0 && !B.over) { ok(b.damage >= 1, at('a blow')); see(F.take(B, a, i, rng() < 0.75), 'blow'); } }); see(F.done(B, a), 'after its attack'); } }
+      if (B.over === 'burst') { const a = F.burst(B); see(F.take(B, a, 0, rng() < 0.7), 'burst'); F.survived(B); break; }
+      if (!B.over) see(F.end(B), 'end of the turn');
     }
-    // the enemy waits for a rage to end, and a Hydra without heads can't strike
-    if (late && e.hp > 0 && hero.hp > 0) { moves -= late; if (moves <= 0) { if (e.id === 'hydra') moves = e.moves; else attack(heads); } }
+    ok(B.over, at('ends')); ended[B.over] = (ended[B.over] || 0) + 1; ok(Object.values(F.purse(B)).every(Number.isFinite), at('gold'));
   }
-  return { won: hero.hp > 0 && e.hp <= 0, seconds, hp: Math.max(0, hero.hp) / s.hp, turns, best, rages };
+  console.log(`9000 fights with random moves, ${turns} turns. Ended: ${JSON.stringify(ended)}`);
+  // some rules by hand
+  const foe = (h, id, fx = []) => R.foe(id, h, fx), h = wearing('barbarian', 'Iron Sword'), B = F.begin(h, foe(h, 'toad')), was = h.hp; F.slip(B, { move: true }); ok(h.hp < was, 'a wrong math move costs health');
+  const s1 = wearing('thief', 'Iron Sword', 'Iron Knife'), s2 = F.begin(s1, foe(s1, 'toad')); F.choose(s2, []); ok(F.double(s2) && !!R.stats(s1).off && R.stats(s1).off.attack < R.stats(s1).attack + 30, 'a second weapon brings a second hit');
+  const s3 = F.begin(s1, foe(s1, 'toad')), id = R.attacksKnown(s1)[0]; s1.fury = 6; const cost = F.costOf(s3, [id]); F.choose(s3, [id]); ok(cost > 0 && s1.fury === 6 - cost && !F.double(s3), 'a skill is paid for, and is one hit');
+  const m = R.newHero('magician'); m.way = 31; const hy = R.guardian('hydra', m); ok(hy.heads === 9, 'the Hydra starts with nine heads');
 }
-function shopping(hero) {
-  for (;;) { // buys the dearest thing it can pay for, and wears the newest of each kind
-    const can = R.shop(hero).filter((id) => R.price(hero, D.items[id]) <= hero.gold).sort((a, b) => D.items[b].price - D.items[a].price)[0];
-    if (!can) break;
-    hero.gold -= R.price(hero, D.items[can]); hero.owned.push(can);
-    const now = hero.gear[D.items[can].slot];
-    if (!now || D.items[can].price > D.items[now].price) R.equip(hero, can);
-  }
-  while (hero.gold >= 15 && hero.potions.draught < 3) { hero.gold -= 15; hero.potions.draught++; }
-}
-function journey(cls, skill) {
-  const hero = R.newHero(cls), falls = {}, times = {}, turns = {}, left = {}, best = {}, rages = {};
-  const up = (n) => { while (n-- > 0) R.train(hero, ['might', 'mind', 'grace', 'vigor'][Math.floor(rng() * 4)]); };
-  while (hero.step < 12) {
-    const st = D.steps[hero.step];
-    if (hero.step % 3 === 0) { R.rest(hero); shopping(hero); }
-    if (st.kind === 'road') {
-      const swift = rng() < skill.swift;
-      up(R.gainXP(hero, Math.round(D.rules.roadXP * (swift ? 1.5 : 1))));
-      hero.gold += R.goldFor(hero, D.rules.roadGold * (swift ? 1.5 : 1));
-      hero.hp = Math.max(1, hero.hp - (rng() < skill.right ? 0 : D.rules.roadHurt));
-      hero.step++;
-      continue;
-    }
-    const e = D.enemies[st.enemy], f = fight(hero, st.enemy, skill, R.guardian(st.enemy, hero));
-    if (f.won) {
-      up(R.gainXP(hero, e.xp)); hero.gold += R.goldFor(hero, e.gold);
-      const got = R.loot(hero, R.enemyFor(st.enemy, hero), rng).find((l) => l.item);
-      if (got) { hero.owned.push(got.item); const now = hero.gear[D.items[got.item].slot]; if (!now || D.items[got.item].price > D.items[now].price) R.equip(hero, got.item); }
-      times[st.enemy] = f.seconds; turns[st.enemy] = f.turns; left[st.enemy] = f.hp; best[st.enemy] = f.best; rages[st.enemy] = f.rages;
-      hero.step++;
-    } else {
-      falls[st.enemy] = (falls[st.enemy] || 0) + 1; hero.worn = Object.assign({}, falls);
-      if (falls[st.enemy] > 30) return null;
-      R.rest(hero);
-      // hunts at the camp after a fall
-      if (fight(hero, 'wisp', skill).won) { const p = R.payExtra(hero, R.sectionOf(hero.step), D.endless.wisp); up(R.gainXP(hero, p.xp)); hero.gold += p.gold; }
-      R.rest(hero); shopping(hero);
-    }
-  }
-  return { falls, times, turns, left, best, rages, level: hero.level };
-}
-const players = {
-  'learning (75% right, dodges 65%)': { right: 0.75, swift: 0.15, dodge: 0.65, fury: 0.5, rage: 0.5 },
-  'steady   (88% right, dodges 80%)': { right: 0.88, swift: 0.35, dodge: 0.8, fury: 0.7, rage: 0.3 },
-  'strong   (96% right, dodges 92%)': { right: 0.96, swift: 0.7, dodge: 0.92, fury: 0.9, rage: 0.1 },
-};
+
 /* ---------- journeys between browsers: what to take, send, ask, and nothing foreign gets in ---------- */
 if (part('saving')) {
 const J = JSON.stringify;
@@ -417,32 +356,28 @@ p = O.plan([], [on(a5, 1)], st({}, { aaaaaa: 1 })); ok(p.tell.length === 1 && !p
 p = O.plan([{ n: 1, h: a5 }], [], st({ aaaaaa: { rev: 4, sent: 5 } })); ok(!p.drop.length && p.send.length === 1, 'the sheet was emptied: nothing is lost here'); p = O.plan([], [on(a5, 1, { data: { cls: 'wizard', level: 1, step: 0 } })], st()); ok(!p.take.length, 'from a newer game: left alone');
 const many = Array.from({ length: 6 }, (_, i) => ({ n: i + 1, h: H('local' + i, 5) })); p = O.plan(many, [on(a5, 1)], st()); ok(p.full.length === 1 && !p.take.length, 'no room: not lost, but said'); ok(O.tidy(' 7k2p qx4d-mw9a ') === '7K2P-QX4D-MW9A' && O.tidy('7K2P') === '', 'codes as people type them');
 // revive: a real journey comes through unchanged, letter by letter; anything odd does not
-let same = 0; for (let i = 0; i < 4000; i++) { const cls = Object.keys(D.classes)[i % 5], h = R.newHero(cls, i % 2 ? 'her' : 'him', 'N' + i); h.id = 'id' + (100000 + i); h.savedAt = 1.7e12 + i; const r = (m) => Math.floor(Math.random() * m); for (let k = r(9); k--;) R.gainXP(h, R.xpNeeded(h.level)); h.step = r(13); h.gold = r(900); h.atCamp = !!r(2); h.pace = Object.keys(D.paces)[r(3)]; for (let k = r(6); k--;) h.trained[['might', 'mind', 'grace', 'vigor'][r(4)]]++; for (let k = r(6); k--;) { const id = Object.keys(D.items)[r(17)]; if (!h.owned.includes(id)) h.owned.push(id); R.equip(h, id); } for (const q in h.potions) h.potions[q] = r(5); for (let k = r(5); k--;) R.noteMiss(h, ['tri', 'sq', 'gcf1', 'cub'][r(4)]); h.seen = { story: true, fight: !!r(2) || undefined }; if (!h.seen.fight) delete h.seen.fight; h.tally.right = r(99); h.tally.seconds = Math.random() * 999; h.extra[r(4)] = { used: Math.random(), best: r(9) }; if (r(2)) h.worn = { troll: 1 + r(3) }; h.fury = r(7); h.hp = 1 + r(R.stats(h).hp); const back = R.revive(JSON.parse(J(h))), sort = (o) => J(o, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v)); if (sort(back) === sort(h)) same++; else if (failed < 3) ok(false, 'changed: ' + sort(h).slice(0, 700) + '\n   ' + sort(back).slice(0, 700)); } ok(same === 4000, 'unchanged ' + same + ' of 4000');
-const x = '<img src=x onerror=alert(1)>', e = R.revive({ cls: 'thief', level: 2, step: 1, name: x, gold: x, xp: x, hp: x, look: x, pace: x, gear: { weapon: x, armor: 'sword' }, owned: [x, '__proto__', 'constructor'], potions: { draught: x }, tally: { right: x }, seen: { [x]: true }, extra: [{ used: x, best: x }], worn: { [x]: 1 }, id: x, savedAt: x, trained: { might: x }, missed: { tri: x } }); ok(!J(Object.assign({}, e, { name: '' })).includes('<') && e.name.length === 14 && e.gear.weapon === 'club' && e.gear.armor === null, 'nothing foreign gets in ' + J(e).slice(0, 300)); for (const d of [null, 3, 'x', [], {}, { cls: 'constructor', level: 1, step: 0 }, { cls: 'thief', level: '1', step: 0 }, { cls: 'thief', level: 1, step: 1.5 }]) ok(R.revive(d) === null, 'not a journey ' + J(d));
+const sort = (o) => J(o, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v)), r = (m) => Math.floor(Math.random() * m);
+// what the online sheet takes (online/Code.js): step 0 to 12, short texts, small lists, not too deep, up to 6000 letters
+const fits = (o, deep = 0) => (o === null || typeof o === 'boolean' || (typeof o === 'number' && Number.isFinite(o)) || (typeof o === 'string' && o.length <= 40) || (typeof o === 'object' && deep <= 3 && (Array.isArray(o) ? o.length <= 40 && o.every((v) => fits(v, deep + 1)) : Object.keys(o).length <= 60 && Object.entries(o).every(([k, v]) => /^\w{1,24}$/.test(k) && fits(v, deep + 1)))));
+let same = 0, longest = 0; for (let i = 0; i < 3000; i++) {
+  const cls = Object.keys(D.classes)[i % 5], h = R.newHero(cls, i % 2 ? 'her' : 'him', 'N' + i); h.id = 'id' + (100000 + i); h.savedAt = 1.7e12 + i; for (let k = r(9); k--;) R.gainXP(h, R.xpNeeded(h.level)); while (h.free > r(3)) R.givePoint(h, STATS[r(5)]);
+  h.way = r(33); h.gold = r(900); h.atCamp = !!r(2); h.pace = Object.keys(D.paces)[r(3)]; for (let k = i % 50 ? r(40) : 339; k--;) { const it = I.items[i % 50 ? r(339) : k]; R.own(h, it.id); if (r(2) && !R.cantWear(h, it.id)) R.equip(h, it.id); }
+  for (const q in h.potions) h.potions[q] = r(5); for (let k = r(5); k--;) R.noteMiss(h, ['tri', 'sq', 'gcf1', 'cub'][r(4)]); h.seen = { story: true }; if (r(2)) h.seen.turn = true; h.tally.right = r(99); h.tally.seconds = Math.random() * 999; h.extra[r(4)] = { used: Math.random(), best: r(9) }; if (r(2)) h.worn = { troll: 1 + r(3) };
+  if (r(2)) R.shop(h); if (D.steps[h.way] && D.steps[h.way].kind === 'beast') R.waiting(h); h.fury = r(7); h.hp = 1 + r(R.stats(h).hp); R.settle(h);
+  const back = R.revive(JSON.parse(J(h))); longest = Math.max(longest, J(h).length); if (sort(back) === sort(h)) same++; else if (failed < 3) ok(false, 'changed: ' + sort(h).slice(0, 900) + '\n   ' + sort(back).slice(0, 900));
+  ok(h.step >= 0 && h.step <= 12 && h.level >= 1 && fits(h) && J(h).length <= 6000, 'the online sheet takes it: ' + J(h).length);
+} ok(same === 3000, 'unchanged ' + same + ' of 3000'); console.log('Longest journey: ' + longest + ' letters, room for 6000');
+// journeys from before the longer road
+for (let i = 0; i < 2600; i++) {
+  const step = i % 13, level = 1 + r(9), trained = { might: 0, mind: 0, grace: 0, vigor: 0 }; for (let k = 1; k < level; k++) trained[Object.keys(trained)[r(4)]]++;
+  const ids = Object.keys(D.items), have = ['club'].concat(ids.filter((id) => id !== 'club' && r(3) === 0)), of = (slot) => { const l = have.filter((id) => D.items[id].slot === slot); return l.length ? l[r(l.length)] : null; };
+  const old = { cls: Object.keys(D.classes)[i % 5], look: 'her', name: 'Old', level, xp: r(50), gold: r(500), step, atCamp: step % 3 === 0, pace: 'standard', trained, gear: { weapon: of('weapon'), armor: of('armor'), boots: of('boots'), charm: of('charm') }, owned: have, potions: { draught: 2, sand: 1, fire: 0, stone: 0, feather: 1 }, fury: 3, missed: { tri: 2 }, seen: { story: true }, won: step === 12, extra: [0, 1, 2, 3].map(() => ({ used: 0.5, best: 3 })), tally: { right: 9 }, hp: 30, id: 'oldone' + (1000 + i), savedAt: 1.7e12 };
+  const n = R.revive(JSON.parse(J(old))), at = 'old journey ' + J(old).slice(0, 200); ok(R.isOld(old) && n && n.v === 2, at);
+  ok(n.level === level && n.gold === old.gold && n.id === old.id && STATS.reduce((a, k) => a + n.points[k], 0) + n.free === level - 1 && n.extra[2].best === 3 && n.tally.right === 9, at + ' keeps level, gold and points');
+  ok(R.sectionOf(n.way) === Math.min(3, Math.floor(step / 3)) && (n.way === 32) === (step === 12) && (step % 3 !== 0 || step === 12 || n.way % 8 === 0) && (step % 3 !== 2 || n.way % 8 === 7), at + ' goes on at the same place: ' + n.way);
+  ok(['weapon', 'armor', 'boots', 'charm'].every((s, k) => !old.gear[s] || n.wear[['main', 'chest', 'feet', 'charm'][k]]) && fits(n), at + ' keeps what it wore'); ok(sort(R.revive(JSON.parse(J(n)))) === sort(n), at + ' and stays as it is');
 }
-
-if (part('players')) console.log('\nPretend players, 400 journeys each. Per fight: falls before winning / minutes / answers / health left / biggest hit / times the help was used');
-if (part('players')) for (const [name, skill] of Object.entries(players)) {
-  if (process.argv[3] && !name.startsWith(process.argv[3])) continue;
-  console.log(name);
-  for (const cls of Object.keys(D.classes)) {
-    const runs = []; let stuck = 0;
-    for (let i = 0; i < 400; i++) { const j = journey(cls, skill); if (j) runs.push(j); else stuck++; }
-    const mean = (f) => runs.reduce((a, r) => a + f(r), 0) / runs.length;
-    const row = ['boar', 'troll', 'stag', 'hydra'].map((e) => `${e} ${mean((r) => r.falls[e] || 0).toFixed(2)}/${(mean((r) => r.times[e]) / 60).toFixed(1)}m/${mean((r) => r.turns[e]).toFixed(0)}a/${Math.round(mean((r) => r.left[e]) * 100)}%/${Math.round(mean((r) => r.best[e]) * 100)}%/${mean((r) => r.rages[e]).toFixed(1)}`);
-    console.log(`  ${cls.padEnd(9)} ${row.join('  ')}  level ${mean((r) => r.level).toFixed(1)}${stuck ? '  STUCK ' + stuck : ''}`);
-    ok(stuck === 0, `${cls} ${name} got stuck ${stuck} times`);
-    const far = [0, 1, 2, 3].map((s) => { // how long an endless run lasts for someone who just got there
-      let sum = 0;
-      for (let i = 0; i < 100; i++) {
-        const hero = R.newHero(cls); hero.step = s * 3; for (let l = 0; l < s * 2; l++) { R.gainXP(hero, R.xpNeeded(hero.level)); R.train(hero, 'might'); } hero.gold = s * 90; shopping(hero); R.rest(hero);
-        let n = 0; while (n < 60 && fight(hero, null, skill, R.endlessFoe(s, n, hero)).won) { n++; hero.hp = Math.min(R.stats(hero).hp, hero.hp + R.stats(hero).hp * D.endless.heal); }
-        sum += n;
-      }
-      return (sum / 100).toFixed(1);
-    });
-    console.log('            endless runs: ' + far.join(' / '));
-  }
+const x = '<img src=x onerror=alert(1)>', e = R.revive({ cls: 'thief', level: 2, step: 1, name: x, gold: x, xp: x, hp: x, look: x, pace: x, gear: { weapon: x, armor: 'sword' }, owned: [x, '__proto__', 'constructor'], potions: { draught: x }, tally: { right: x }, seen: { [x]: true }, extra: [{ used: x, best: x }], worn: { [x]: 1 }, id: x, savedAt: x, trained: { might: x }, missed: { tri: x } }); ok(!J(Object.assign({}, e, { name: '' })).includes('<') && e.name.length === 14 && e.wear.main && I.byId[e.wear.main] && e.wear.chest === null, 'nothing foreign gets in ' + J(e).slice(0, 300)); for (const d of [null, 3, 'x', [], {}, { cls: 'constructor', level: 1, step: 0 }, { cls: 'thief', level: '1', step: 0 }, { cls: 'thief', level: 1, step: 1.5 }]) ok(R.revive(d) === null, 'not a journey ' + J(d));
 }
 console.log(`\n${checks} checks, ${failed} failed`);
 process.exit(failed ? 1 : 0);

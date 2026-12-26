@@ -36,8 +36,12 @@ A first version for 2 to 6 players. The match is on the big screen, and every pl
 
 ## What's in it
 
-- Five classes: Barbarian, Magician, Ranger, Thief and Tinkerer, each with five attacks and its own help for problems that are too hard
-- Quick sums to dodge enemy attacks, and a bonus for fast answers
+- A road of 32 steps through four places, with 24 kinds of creatures and four guardians. Many creatures have something special about them: some poison, some heal, some steal your gold
+- Turns with room to think: choose a skill or a normal attack without any hurry, then find the math move and solve the problem on one clock
+- Quick sums to dodge what comes back. They get harder farther down the road, and good boots help
+- Five classes: Barbarian, Magician, Ranger, Thief and Tinkerer, each with five skills and its own help for problems that are too hard
+- 339 things to wear and wield, from common to ancient: two-handed weapons, a second weapon for a second hit, shields, staffs, wands and charms. Camps sell something different every time
+- Five stats to grow: Might, Fortitude, Nimbleness, Wits and Luck
 - Three paces: Standard, Relaxed, and Leisure Run without any timer
 - Endless mode for every place you have reached
 - Hover over a problem, or press `?`, to read it in plain words
@@ -47,7 +51,7 @@ The game saves by itself after every step, always in the browser you play in, an
 
 ## For the curious
 
-Plain HTML, CSS and JavaScript, with no libraries. The pictures and the font are drawn by the code in `js/art.js` and `tools/make-font.js`. With [Node.js](https://nodejs.org) you can run the tests:
+Plain HTML, CSS and JavaScript, with no libraries. The pictures and the font are drawn by the code in the `js/art` files and `tools/make-font.js`. With [Node.js](https://nodejs.org) you can run the tests:
 
 ```
 node tests/test.js
@@ -55,7 +59,7 @@ node tests/arena-test.js
 node tests/rooms-test.js
 ```
 
-Browsers keep files for a while. So that they never mix old and new ones, `arena.html` and `phone.html` ask for every file with a version. After changing a file, run `node tools/stamp.js` to renew the versions.
+Browsers keep files for a while. So that they never mix old and new ones, the pages ask for every file with a version. After changing a file, run `node tools/stamp.js` to renew the versions.
 
 Online rooms for the arena are a small service at Cloudflare, in `rooms/`. It only passes messages between the big screen and the phones, and keeps nothing of a match. For a service of your own: put the address of your pages into `rooms/wrangler.jsonc`, run `npx wrangler login` and `npx wrangler deploy` in that folder, and put the address you get, with `wss://` in front, into `js/rooms.js`. Without an address there, phones only work on the same Wi-Fi.
 

@@ -1,7 +1,8 @@
-/* AlgeRPG: every picture, drawn as pixel art in code. The engine is in pixel.js. */
+/* AlgeRPG: every picture, drawn as pixel art in code. The engine is in pixel.js, the creatures of the longer road are in art-beasts.js,
+   the gear is in art-gear.js. The arena does without those two and shows heroes with their old gear. */
 window.TU_Art = (function () {
   'use strict';
-  const { Px, ramps: C, dither, hash, tone, number, INK } = window.TU_Pixel;
+  const { Px, ramps: C, dither, hash, tone, number, INK } = window.TU_Pixel, Beasts = window.TU_Beasts, Gear = window.TU_GearArt;
   const kept = new Map();
   const once = (key, make) => { if (!kept.has(key)) kept.set(key, make()); return kept.get(key); };
   const sprite = (px, cls = '', more = '') => `<img class="figure ${cls}" alt="" draggable="false" style="--w:${px.w};--h:${px.h}" src="${px.url()}" ${more}>`;
@@ -85,7 +86,7 @@ window.TU_Art = (function () {
 
   /* ---------- the other heroes ---------- */
   function folkPx(cls, look, gear, k) {
-    const p = new Px(52, 54, k), c = folk[cls][look], her = look === 'her', boot = boots[gear.boots] || ['#4a2c30', '#6b4038', '#8a5a46', '#a8745a'], mage = cls === 'magician';
+    const p = new Px(52, 54, k), c = folk[cls][look], her = look === 'her', boot = gear.boot || boots[gear.boots] || ['#4a2c30', '#6b4038', '#8a5a46', '#a8745a'], mage = cls === 'magician';
     const fringe = (...pts) => p.path(pts, 3, c.hair), wide = her ? 16 : 18, left = her ? 10 : 9;
     // what hangs behind
     if (cls === 'ranger') p.path([[8, 30], [5, 14]], 5, C.wood).path([[4, 14], [2, 7]], 1, C.bone[2]).path([[6, 13], [6, 6]], 1, C.bone[2]).dots(C.red[2], 1, 6, 2, 5, 3, 6, 5, 5, 6, 4, 7, 5);
@@ -104,6 +105,7 @@ window.TU_Art = (function () {
     if (gear.armor === 'bark') p.rect(10, 29, 16, 13, C.wood).rect(14, 30, 1, 11, C.wood[0]).rect(19, 30, 1, 11, C.wood[0]);
     if (gear.armor === 'ringmail') { p.rect(10, 29, 16, 13, C.steel); for (let y = 30; y < 41; y += 2) for (let x = 11 + (y % 4) / 2; x < 25; x += 3) p.dots(C.steel[0], x, y); }
     if (gear.armor === 'briar') p.rect(10, 29, 16, 13, C.pine).path([[10, 32], [18, 35], [25, 31]], 1.4, C.leaf[2]).path([[10, 38], [18, 40], [25, 36]], 1.4, C.leaf[2]).dots(C.pink[2], 14, 33, 21, 38);
+    if (gear.chest) gear.chest(p);
     p.rect(10, 40, 16, 2, C.wood[0]).rect(17, 40, 3, 2, c.trim[2]);
     // the head
     if (mage) {
@@ -131,19 +133,21 @@ window.TU_Art = (function () {
     if (mage && !her) p.path([[13, 22], [16, 28], [21, 29], [26, 24]], 4, c.hair).poly([[14, 25], [27, 25], [22, 41], [19, 39]], c.hair).path([[19, 23], [27, 23]], 1.6, c.hair[2]).path([[18, 16], [22, 16.4]], 1.4, c.hair[1]).path([[25, 16.4], [27, 16]], 1.4, c.hair[1]);
     if (cls === 'ranger' && !her) p.path([[14, 24], [18, 27], [24, 26.6], [27, 23.6]], 2, c.hair).path([[20, 23.4], [26, 23.4]], 1, c.hair[1]);
     if (cls === 'tinkerer' && !her) p.path([[17, 24], [21, 23], [24, 23.4], [28, 24.6]], 2.4, c.hair).dots(C.pink[1], 24, 22, 23, 22);
-    if (mage) p.poly([[7, 11], [29, 11], [22, 3], [10, -1], [14, 5]], c.cloak).ell(18, 11.6, 14, 2.8, c.cloak).rect(9, 8, 17, 2, C.gold[1]).dots(C.gold[3], 16, 4, 15, 5, 17, 5, 16, 6, 16, 5);
+    if (mage && !gear.cap) p.poly([[7, 11], [29, 11], [22, 3], [10, -1], [14, 5]], c.cloak).ell(18, 11.6, 14, 2.8, c.cloak).rect(9, 8, 17, 2, C.gold[1]).dots(C.gold[3], 16, 4, 15, 5, 17, 5, 16, 6, 16, 5);
+    if (gear.head) gear.head(p);
+    if (gear.off) { gear.off(p, 8, 39); p.ell(8, 39, 2.6, 2.6, c.skin); }
     if (k < 1) p.dots(INK, 20, 20, 26, 20);
     // the arm and what it holds
-    const [hx, hy] = cls === 'ranger' ? [35, 33] : [33, 37];
-    arms[cls](p, hx, hy, gear.weapon || 'club'); p.d = p.d.map((v) => (v === '#000000' ? null : v));
-    p.path([[24, 31], [28, cls === 'ranger' ? 33 : 35], [hx - 1, hy]], her ? 5 : 5.4, gear.armor === 'ringmail' ? C.steel : c.tunic).ell(hx, hy, 2.8, 2.8, cls === 'thief' || cls === 'tinkerer' ? C.wood : c.skin);
+    const drawnBow = cls === 'ranger' && (!gear.hold || gear.bow), [hx, hy] = drawnBow ? [35, 33] : [33, 37];
+    if (gear.hold) gear.hold(p, hx, hy); else arms[cls](p, hx, hy, gear.weapon || 'club'); p.d = p.d.map((v) => (v === '#000000' ? null : v));
+    p.path([[24, 31], [28, drawnBow ? 33 : 35], [hx - 1, hy]], her ? 5 : 5.4, gear.armor === 'ringmail' ? C.steel : c.tunic).ell(hx, hy, 2.8, 2.8, cls === 'thief' || cls === 'tinkerer' ? C.wood : c.skin);
     if (mage) p.path([[27, 33], [31, 37]], 6.4, c.tunic).path([[30, 34], [32, 40]], 1.4, C.gold[2]).ell(hx, hy, 2.8, 2.8, c.skin);
-    if (cls === 'ranger') p.path([[24, 33], [27, 32]], 4, c.tunic).ell(27, 31, 2.2, 2.2, c.skin);
+    if (drawnBow) p.path([[24, 33], [27, 32]], 4, c.tunic).ell(27, 31, 2.2, 2.2, c.skin);
     return p.outline().shadow(18, 52, 14);
   }
 
   function heroPx(look, gear, k = 1) {
-    const p = new Px(52, 54, k), c = looks[look], boot = boots[gear.boots] || ['#4a2c30', '#6b4038', '#8a5a46', '#a8745a'], wild = true;
+    const p = new Px(52, 54, k), c = looks[look], boot = gear.boot || boots[gear.boots] || ['#4a2c30', '#6b4038', '#8a5a46', '#a8745a'], wild = true;
     p.poly([[10, 28], [4, 47], [17, 48], [20, 28]], c.cloak);
     p.rect(12, 42, 5, 6, wild ? c.skin : C.grape).rect(19, 42, 5, 6, wild ? c.skin : C.grape);
     p.rect(10, 46, 8, 5, boot).rect(19, 46, 9, 5, boot).rect(19, 46, 6, 1, boot[3]).rect(11, 46, 5, 1, boot[3]);
@@ -154,6 +158,7 @@ window.TU_Art = (function () {
     if (gear.armor === 'bark') { p.rect(10, 29, 16, 13, C.wood).rect(14, 30, 1, 11, C.wood[0]).rect(19, 30, 1, 11, C.wood[0]); }
     if (gear.armor === 'ringmail') { p.rect(10, 29, 16, 13, C.steel); for (let y = 30; y < 41; y += 2) for (let x = 11 + (y % 4) / 2; x < 25; x += 3) p.dots(C.steel[0], x, y); }
     if (gear.armor === 'briar') { p.rect(10, 29, 16, 13, C.pine).path([[10, 32], [18, 35], [25, 31]], 1.4, C.leaf[2]).path([[10, 38], [18, 40], [25, 36]], 1.4, C.leaf[2]).dots(C.pink[2], 14, 33, 21, 38); }
+    if (gear.chest) gear.chest(p);
     if (wild) { // a fur kilt and a fur collar
       p.poly([[9, 41], [27, 41], [28, 45], [25, 47], [23, 45], [20, 47], [17, 45], [14, 47], [11, 45], [8, 46]], C.boar);
       p.ell(18, 28.5, 11.5, 3.2, C.bone, 0.9).dots(C.bone[0], 9, 30, 13, 31, 17, 31, 22, 31, 26, 30);
@@ -173,14 +178,23 @@ window.TU_Art = (function () {
     if (look === 'him') p.path([[13, 20], [15, 25], [20, 26.5], [26, 24]], 4.4, c.hair).ell(21, 27.5, 5, 4, c.hair).path([[21, 30], [21, 34]], 3.4, c.hair).rect(19, 32, 4, 1, C.gold[2]).path([[19, 23], [27, 23]], 1.6, c.hair[1]).path([[19, 16], [22, 16.6]], 1, c.hair[0]).path([[25, 16.6], [27, 16]], 1, c.hair[0]);
     else p.dots(C.pink[1], 17, 22, 18, 22, 27, 22).dots(c.skin[0], 22, 23, 23, 23);
     if (look === 'her') p.dots(C.ice[2], 19, 22, 20, 22, 21, 22, 25, 22, 26, 22, 27, 22).dots(C.ice[2], 19, 23, 26, 23);
+    if (gear.head) gear.head(p);
+    if (gear.off) { gear.off(p, 8, 39); p.ell(8, 39, 2.6, 2.6, c.skin); }
     if (k < 1) p.dots(INK, 20, 20, 26, 20);
-    (weapons[gear.weapon] || weapons.club)(p, 33, 37);
+    (gear.hold || weapons[gear.weapon] || weapons.club)(p, 33, 37);
     p.path([[24, 31], [28, 35], [32, 37]], look === 'him' ? 6 : 5, gear.armor === 'ringmail' ? C.steel : wild ? c.skin : c.tunic).ell(33, 37, 2.8, 2.8, c.skin);
     if (wild) p.path([[28, 33.5], [27, 37]], 1.8, C.gold[1]);
     return p.outline().shadow(18, 52, 14);
   }
-  // h: anything with a class, a look (him or her) and gear
-  const hero = (h, k = 1) => once(['hero', h.cls, h.look, h.gear.weapon, h.gear.armor, h.gear.boots, k].join(), () => sprite(folk[h.cls] ? folkPx(h.cls, h.look, h.gear, k) : heroPx(h.look, h.gear, k), 'hero-art'));
+  // The gear of the longer road, as something the two functions above can draw
+  function worn(wear) {
+    const it = (slot) => (wear[slot] ? window.TU_Items.byId[wear[slot]] : null), main = it('main'), off = it('off'), chest = it('chest'), head = it('head'), feet = it('feet');
+    return { armor: chest ? 'new' : null, chest: chest && Gear.chest(chest), head: head && Gear.head(head), cap: !!head && ['hat', 'helm', 'hood'].includes(Gear.headStyle(head)), boots: feet ? 'new' : null, boot: feet && Gear.boots(feet),
+      hold: main && Gear.inHand(main), bow: !!main && ['bow', 'longbow'].includes(Gear.shapeOf(main)), off: off && Gear.inHand(off) };
+  }
+  // h: anything with a class, a look (him or her) and what it wears. Without art-gear.js it is the old gear
+  const now = (h) => !!(h.wear && Gear && window.TU_Items);
+  const hero = (h, k = 1) => once(['hero', h.cls, h.look, now(h) ? Object.values(h.wear).join() : [h.gear.weapon, h.gear.armor, h.gear.boots].join(), k].join(), () => { const g = now(h) ? worn(h.wear) : h.gear; return sprite(folk[h.cls] ? folkPx(h.cls, h.look, g, k) : heroPx(h.look, g, k), 'hero-art'); });
 
   /* ---------- the monsters, all facing left ---------- */
   const flower = (p, x, y, c = C.pink) => p.ell(x, y, 2.4, 2.4, c[2]).dots(c[3], x - 1, y - 1, x + 1, y - 1).dots('#fcc44c', x, y);
@@ -268,34 +282,14 @@ window.TU_Art = (function () {
     p.path([[27, 37], [28, 41]], 2, fur[0]).path([[35, 37], [34, 41]], 2, fur[0]).ell(31, 45, 8, 6.4, '#c8705c').rect(25, 40, 12, 2, C.gold).ell(31, 45, 5, 4.4, C.flame).rect(25, 49, 12, 2, C.gold);
     return p.outline();
   }
-  const necks = [
-    { pts: [[66, 60], [52, 59], [44, 47], [32, 42]], at: [23, 39] },
-    { pts: [[76, 50], [75, 38], [64, 29], [60, 20]], at: [52, 15] },
-    { pts: [[91, 50], [98, 37], [91, 26], [92, 18]], at: [85, 12] },
-  ];
-  function hydraParts(k = 1) {
-    const heads = necks.map(({ pts, at: [x, y] }) => {
-      const p = new Px(116, 82, k);
-      p.path(pts, 9.5, C.plum); pts.slice(0, -1).forEach((a, i) => { const b = pts[i + 1]; p.ell((a[0] + b[0]) / 2 - 1, (a[1] + b[1]) / 2 + 2, 1.6, 1.6, C.pink[2]); });
-      p.path([[x + 5, y - 5], [x + 11, y - 10]], 2.8, C.bone).ell(x + 9, y + 1, 3, 5, C.pink).ell(x, y, 10, 7.6, C.plum).ell(x - 9, y + 2, 7, 5, C.plum);
-      p.rect(x - 5, y - 4, 4, 5, '#ffe898').rect(x - 5, y - 3, 2, 4, INK).dots('#ffffff', x - 5, y - 3).path([[x - 8, y - 6], [x - 1, y - 6]], 1.4, C.plum[0]);
-      p.dots(INK, x - 14, y + 1, x - 11, y + 1).path([[x - 14, y + 5], [x - 4, y + 5]], 1, C.plum[0]).rect(x - 12, y + 5, 2, 3, C.bone[3]).rect(x - 7, y + 5, 2, 3, C.bone[3]).dots(C.pink[2], x + 1, y + 3, x + 2, y + 3);
-      return p.outline();
-    });
-    const body = new Px(116, 82, k);
-    body.path([[100, 66], [111, 56], [107, 44]], 7, C.plum).ell(82, 64, 27, 20, C.plum).ell(74, 68, 15, 13, C.pink);
-    for (let i = 0; i < 4; i++) body.path([[62, 60 + i * 4], [74, 62 + i * 4], [86, 60 + i * 4]], 1, C.pink[1]);
-    const cut = Math.round(74 * k); for (let y = cut; y < body.h; y++) for (let x = 0; x < body.w; x++) body.set(x, y, null);
-    body.outline();
-    const water = new Px(116, 82, k); water.ell(80, 75, 35, 5, C.night[1]).ell(80, 74, 31, 3.4, C.night[2]); [[52, 75], [70, 77], [92, 76], [104, 74]].forEach(([x, y]) => water.path([[x, y], [x + 8, y]], 1, '#8c7aa8'));
-    const stumps = new Px(116, 82, k); [[66, 58], [76, 49], [91, 49]].forEach(([x, y]) => stumps.ell(x, y, 6, 5, C.plum).ell(x - 1, y - 2, 3.6, 2.4, C.pink[1])); stumps.outline();
-    return { heads, body, water, stumps };
-  }
   const enemy = {
     boar: () => once('boar', () => sprite(boar())), troll: () => once('troll', () => sprite(troll())), stag: () => once('stag', () => sprite(stag())), wisp: () => once('wisp', () => sprite(wisp(), 'floaty')),
     hare: () => once('hare', () => sprite(hare())), toad: () => once('toad', () => sprite(toad())), moth: () => once('moth', () => sprite(moth(), 'floaty')), bat: () => once('bat', () => sprite(bat(), 'floaty')),
-    hydra: () => once('hydra', () => { const h = hydraParts(); return `<div class="figure hydra" style="--w:${h.body.w};--h:${h.body.h}">${sprite(h.stumps)}${[2, 1, 0].map((i) => sprite(h.heads[i], 'head', `data-head="${i}"`)).join('')}${sprite(h.body)}${sprite(h.water)}</div>`; }),
+    hydra: () => once('hydra', () => { const h = Beasts.hydra(); return `<div class="figure hydra" style="--w:${h.body.w};--h:${h.body.h}">${sprite(h.stumps)}${[...h.heads.keys()].reverse().map((i) => sprite(h.heads[i], 'head', `data-head="${i}"`)).join('')}${sprite(h.body)}${sprite(h.water)}</div>`; }),
   };
+
+  const floats = ['crow'];
+  if (Beasts) for (const [id, draw] of Object.entries(Beasts.draw)) enemy[id] = () => once('beast' + id, () => sprite(draw(1), floats.includes(id) ? 'floaty' : ''));
 
   /* ---------- what blocks the road ---------- */
   const blocks = {
@@ -308,6 +302,7 @@ window.TU_Art = (function () {
     acpair(p) { for (const [x, d] of [[10, 1], [57, -1]]) { p.path([[x, 47], [x, 15], [x + 11 * d, 12]], 3.4, C.wood).rect(x + 7 * d - (d < 0 ? 9 : 0), 15, 10, 2, C.gold).rect(x + 7 * d - (d < 0 ? 9 : 0), 17, 10, 11, C.night).rect(x + 7 * d - (d < 0 ? 9 : 0), 28, 10, 2, C.gold).ell(x + 12 * d, 23, 2, 2.6, C.flame[0]); } shroom(p, 18, 42, 3, C.flame); shroom(p, 47, 43, 3, C.flame); },
     atri(p) { p.path([[3, 32], [26, 16], [40, 34], [64, 45]], 9, C.grape).path([[3, 45], [15, 25], [36, 31], [63, 9]], 10, C.wood).path([[14, 47], [30, 39], [50, 41], [62, 30]], 6, C.wood); shroom(p, 22, 20, 4, C.flame); shroom(p, 48, 17, 3, C.flame); shroom(p, 40, 38, 3, C.flame); },
   };
+  if (Beasts) Object.assign(blocks, Beasts.blocks);
   const block = (type) => once('block' + type, () => { const p = new Px(68, 50); blocks[type](p); return sprite(p.outline(), 'block'); });
 
   /* ---------- trees and places ---------- */
@@ -393,14 +388,18 @@ window.TU_Art = (function () {
   });
 
   /* ---------- the map ---------- */
-  // camp, step, step, fight, and again. 16 places along one winding road
-  const spots = [
-    [36, 226], [84, 210], [130, 228], [180, 212], [230, 230], [280, 210], [326, 228], [376, 212],
-    [432, 190], [402, 152], [352, 164], [302, 144], [250, 160], [202, 138], [152, 154], [84, 128],
-  ];
-  const MW = 480, MH = 270;
-  // where the hero stands, as parts of the map: next to a tent, not in it
-  const stand = (i) => { const [x, y] = i % 4 ? spots[i] : [spots[i][0] + 19, spots[i][1] + 5]; return [(x / MW) * 100, (y / MH) * 100]; };
+  /* Ten spots in each of the four places: the camp, four steps, the campfire, four more steps, the last one with a guardian.
+     The road runs along the bottom to the right, then back along the top. */
+  const spots = [];
+  for (let q = 0; q < 4; q++) for (let j = 0; j < 10; j++) {
+    const back = q > 1, x = back ? 448 - (q - 2) * 212 - j * 20.6 : 30 + q * 213 + j * 20.6, wave = Math.sin((q * 10 + j) * 1.05) * 8;
+    spots.push([Math.round(x), Math.round((back ? 152 : 222) + wave)]);
+  }
+  spots[20] = [452, 176];
+  const MW = 480, MH = 270, STEPS = 32;
+  const spotOf = (step) => Math.floor(step / 8) * 10 + (step % 8) + (step % 8 < 4 ? 1 : 2);
+  // where the hero stands, as parts of the map: behind a tent, not in it
+  const stand = (i) => { const [x, y] = i % 10 ? spots[i] : [spots[i][0] + (i < 20 ? -14 : 12), spots[i][1] + 5]; return [(x / MW) * 100, (y / MH) * 100]; };
   function curve() {
     const out = [];
     for (let i = 0; i < spots.length - 1; i++) {
@@ -410,36 +409,38 @@ window.TU_Art = (function () {
     }
     return out;
   }
-  function mapPx(step, foes) {
-    const p = new Px(MW, MH), lanes = curve(), next = Math.floor(step / 3) * 4 + 1 + (step % 3), sky = ['#7cb4b4', '#a8ccb0', '#e0d8a0', '#fcc888', '#f0a078'];
-    const zone = (x, y) => { const v = Math.sin(x / 23) * 6 + (hash(x >> 2, y >> 2, 8) - 0.5) * 10; return y + v > 186 ? (x + v < 206 ? 0 : 1) : x + v > 276 ? 2 : 3; };
+  // marks: for each step 'road', 'beast', or the guardian that waits there
+  function mapPx(step, marks) {
+    const p = new Px(MW, MH), lanes = curve(), next = step < STEPS ? spotOf(step) : spots.length, sky = ['#7cb4b4', '#a8ccb0', '#e0d8a0', '#fcc888', '#f0a078'];
+    const zone = (x, y) => { const v = Math.sin(x / 23) * 6 + (hash(x >> 2, y >> 2, 8) - 0.5) * 10; return y + v > 190 ? (x + v < 232 ? 0 : 1) : x + v > 246 ? 2 : 3; };
     for (let y = 0; y < 82; y++) for (let x = 0; x < MW; x++) { const v = (y / 82) * 4, i = Math.floor(v); p.set(x, y, sky[Math.min(4, i + (v - i > dither(x, y) ? 1 : 0))]); }
     p.ell(396, 34, 12, 12, '#fff2c0'); [[60, 26], [170, 18], [290, 30], [452, 22]].forEach(([x, y]) => [[0, 0, 13, 4], [9, 1, 9, 3], [-9, 1, 8, 3], [2, -3, 7, 4]].forEach(([a, b, c, d]) => p.ell(x + a, y + b, c, d, ['#f4dcb4', '#fff4d4', '#fff4d4', '#ffffff'])));
     [[50, 78, 44], [128, 78, 60], [226, 80, 48], [318, 78, 62], [420, 80, 50]].forEach(([x, y, h]) => p.poly([[x - h * 1.1, y + 12], [x, y - h * 0.62], [x + h * 1.1, y + 12]], ['#6c7c98', '#8498a8', '#a4b8b8']).poly([[x - h * 0.24, y - h * 0.42], [x, y - h * 0.62], [x + h * 0.24, y - h * 0.42]], '#f4f0dc'));
     for (let y = 76; y < MH; y++) for (let x = 0; x < MW; x++) { if (y < 80 + Math.sin(x / 31) * 4) continue; const g = worlds[zone(x, y)].grass, n = hash(x >> 1, y >> 1, 2); p.set(x, y, n > 0.95 ? g[2] : n < 0.03 ? g[0] : g[1]); }
-    p.ell(74, 134, 46, 14, C.night[1]).ell(74, 134, 42, 11, C.night[2]).ell(326, 182, 25, 7, C.water).path([[318, 180], [328, 180]], 1, '#eefbe4').path([[330, 184], [338, 184]], 1, '#eefbe4');
+    p.ell(62, 116, 46, 12, C.night[1]).ell(62, 116, 42, 9, C.night[2]).ell(330, 187, 25, 7, C.water).path([[322, 185], [332, 185]], 1, '#eefbe4').path([[334, 189], [342, 189]], 1, '#eefbe4');
     lanes.forEach((part, i) => { const done = i < next - 1; part.forEach(([x, y], j) => { if (done) p.ell(x, y + 1, 4.4, 3, C.boar[0]); else if (j % 7 < 3) p.ell(x, y, 1.8, 1.4, i === next - 1 ? '#ffe898' : C.night[1]); }); if (done) part.forEach(([x, y]) => p.ell(x, y, 3.6, 2.4, C.cloth[2])); });
     const all = lanes.flat(), things = [];
-    for (let i = 0; i < 520; i++) { const x = Math.round(hash(i, 1, 4) * (MW - 8) + 4), y = Math.round(90 + hash(i, 2, 4) * 176); if (all.some(([a, b]) => Math.abs(a - x) < 17 && b - y < 13 && y - b < 27) || (Math.abs(x - 326) < 32 && Math.abs(y - 182) < 14) || (Math.abs(x - 74) < 52 && Math.abs(y - 134) < 16) || things.some((t) => Math.abs(t.x - x) < 7 && Math.abs(t.y - y) < 5)) continue; things.push({ x, y, k: hash(i, 3, 4) }); }
+    for (let i = 0; i < 520; i++) { const x = Math.round(hash(i, 1, 4) * (MW - 8) + 4), y = Math.round(90 + hash(i, 2, 4) * 176); if (all.some(([a, b]) => Math.abs(a - x) < 17 && b - y < 13 && y - b < 27) || (Math.abs(x - 330) < 32 && Math.abs(y - 187) < 14) || (Math.abs(x - 62) < 52 && Math.abs(y - 116) < 14) || things.some((t) => Math.abs(t.x - x) < 7 && Math.abs(t.y - y) < 5)) continue; things.push({ x, y, k: hash(i, 3, 4) }); }
     things.sort((a, b) => a.y - b.y).forEach(({ x, y, k }) => { const w = worlds[zone(x, y)], n = Math.floor(k * 2.99); w.kinds[n](p, x, y, Math.round(16 + k * 12), w.trees[n]); });
     spots.forEach(([x, y], i) => {
-      const part = i % 4;
-      if (!part) { const t = tentPx(0.5, i <= next); p.put(t, x - t.w / 2, y - t.h + 6); return; }
-      const s = Math.floor(i / 4) * 3 + part - 1, done = s < step;
-      if (part === 3 && !done) { const k = 0.5, h = foes[s] === 'hydra' ? hydraParts(0.62) : null; if (h) [h.heads[2], h.heads[1], h.heads[0], h.body, h.water].forEach((l) => p.put(l, x - 48, y - 36)); else { const a = { boar, troll, stag }[foes[s]](k); p.put(a, x - a.w / 2, y - a.h + 6); } return; }
-      const r = part === 3 ? 9 : 8; p.ell(x, y + 1, r + 1, 6.4, INK).ell(x, y, r, 5.4, done ? C.gold : s === step ? C.flame : C.stone);
-      if (done) p.path([[x - 3, y], [x - 1, y + 2], [x + 4, y - 3]], 1.4, C.boar[0]); else number(p, s + 1, x, y - 2, INK);
+      const part = i % 10;
+      if (!part) { const t = tentPx(0.42, i <= next); p.put(t, x - t.w / 2, y - t.h + 5); return; }
+      if (part === 5) { const lit = i < next; p.ell(x, y + 2, 6, 3, C.stone).ell(x, y + 1, 4.4, 2, C.night).path([[x - 4, y + 2], [x + 3, y - 1]], 1.8, C.wood).path([[x + 4, y + 2], [x - 3, y - 1]], 1.8, C.wood); if (lit) p.poly([[x - 3, y], [x, y - 9], [x + 4, y]], C.flame).ell(x, y - 1, 1.6, 2, '#fff2b0'); return; }
+      const s = Math.floor(i / 10) * 8 + part - (part < 5 ? 1 : 2), done = s < step, guard = part === 9;
+      if (guard && !done) { const h = marks[s] === 'hydra' && Beasts ? Beasts.hydra(0.5) : null; if (h) h.heads.slice().reverse().concat(h.body, h.water).forEach((l) => p.put(l, x - 46, y - 37)); else { const a = { boar, troll, stag }[marks[s]](0.5); p.put(a, x - a.w / 2, y - a.h + 6); } return; }
+      const beast = marks[s] === 'beast', r = guard ? 7.4 : 6.4; p.ell(x, y + 1, r + 1, 5.4, INK).ell(x, y, r, 4.6, done ? C.gold : s === step ? C.flame : beast ? C.wine : C.stone);
+      if (done) p.path([[x - 3, y], [x - 1, y + 2], [x + 3, y - 2]], 1.4, C.boar[0]); else if (beast) p.ell(x, y + 1, 2.2, 1.7, C.bone[3]).dots(C.bone[3], x - 3, y - 1, x - 1, y - 3, x + 1, y - 3, x + 3, y - 1); else number(p, s + 1, x, y - 2, INK);
     });
     return p;
   }
   /* step: how many are cleared, at: index of the place where the hero stands */
-  function map(step, at, heroArt, foes) {
-    const next = Math.floor(step / 3) * 4 + 1 + (step % 3), pc = (x, y) => `left:${((x / MW) * 100).toFixed(2)}%;top:${((y / MH) * 100).toFixed(2)}%`;
-    const names = [['The Edge', 84, 256], ['The Mosswood', 330, 256], ['The Glass Glade', 384, 104], ['The Deep Roots', 206, 104]].map(([t, x, y], i) => `<span class="place ${i > Math.min(3, Math.floor(step / 3)) ? 'far' : ''}" style="${pc(x, y)}">${t}</span>`).join('');
+  function map(step, at, heroArt, marks) {
+    const next = step < STEPS ? spotOf(step) : 0, pc = (x, y) => `left:${((x / MW) * 100).toFixed(2)}%;top:${((y / MH) * 100).toFixed(2)}%`;
+    const names = [['The Edge', 122, 256], ['The Mosswood', 336, 256], ['The Glass Glade', 352, 106], ['The Deep Roots', 172, 106]].map(([t, x, y], i) => `<span class="place ${i > Math.min(3, Math.floor(step / 8)) ? 'far' : ''}" style="${pc(x, y)}">${t}</span>`).join('');
     const arrow = once('arrow', () => { const a = new Px(13, 12); a.poly([[1, 1], [11, 1], [6, 9]], C.gold).rect(3, 1, 7, 1, C.gold[3]); return sprite(a.outline(), 'arrow-art'); });
-    const [hx, hy] = stand(at), up = step < 12 && step % 3 === 2 ? (step === 11 ? 40 : 34) : 14;
-    return `<div class="map" role="img" aria-label="Map of Factor Forest. ${step} of 12 steps restored."><img class="ground" alt="" draggable="false" src="${once('map' + step, () => mapPx(step, foes).url(4))}">${names}
-      ${step < 12 ? `<div class="arrow" style="${pc(spots[next][0], spots[next][1] - up)}">${arrow}</div>` : ''}<div class="walker" style="left:${hx}%;top:${hy}%">${heroArt}</div></div>`;
+    const [hx, hy] = stand(at), up = step < STEPS && step % 8 === 7 ? (step === STEPS - 1 ? 42 : 34) : 12;
+    return `<div class="map" role="img" aria-label="Map of Factor Forest. ${step} of ${STEPS} steps restored."><img class="ground" alt="" draggable="false" src="${once('map' + step, () => mapPx(step, marks).url(4))}">${names}
+      ${step < STEPS ? `<div class="arrow" style="${pc(spots[next][0], spots[next][1] - up)}">${arrow}</div>` : ''}<div class="walker" style="left:${hx}%;top:${hy}%">${heroArt}</div></div>`;
   }
 
   /* ---------- icons ---------- */
@@ -459,8 +460,12 @@ window.TU_Art = (function () {
     sandcharm: (p) => cord(p).ell(9, 12, 4, 4, C.cloth), acorn: (p) => cord(p).ell(9, 13, 3.4, 4, C.gold).ell(9, 10, 4.4, 2, C.wood), candle: (p) => p.rect(7, 8, 5, 8, C.bone).ell(9, 5, 2, 3, C.flame).rect(4, 15, 11, 2, C.gold),
     ember: (p) => p.ell(9, 11, 6, 5.6, C.gold).ell(9, 11, 3.4, 3, '#000000').ell(9, 5, 3, 3, C.flame), hourglass: (p) => p.poly([[3, 3], [15, 3], [9, 9]], C.ice).poly([[3, 15], [9, 9], [15, 15]], C.gold).rect(2, 1, 14, 2, C.gold).rect(2, 15, 14, 2, C.gold),
   };
-  // the Fury attacks
+  // the skills
   Object.assign(drawn, {
+    // a normal attack: melee, ranged, magic
+    swords: (p) => p.path([[3, 3], [13, 13]], 2.6, C.steel).path([[15, 3], [5, 13]], 2.6, C.steel).path([[10, 15], [15, 10]], 1.8, C.gold).path([[3, 10], [8, 15]], 1.8, C.gold).path([[13, 13], [16, 16]], 2.2, C.wood).path([[5, 13], [2, 16]], 2.2, C.wood),
+    bow: (p) => p.path([[4, 2], [2, 15], [16, 16]], 1, C.bone[3]).path([[4, 2], [13, 5], [16, 15]], 2.6, C.wood).path([[2, 16], [14, 4]], 1.4, C.wood[2]).poly([[12, 1], [18, 0], [17, 6]], C.steel),
+    wand: (p) => { p.path([[3, 16], [11, 7]], 2.6, C.wood).ell(13, 5, 3.4, 3.4, C.blue).dots('#ffffff', 12, 4); star(p, 5, 5, C.gold[3]); star(p, 15, 13, C.gold[3]); return p; },
     // the helps of the other classes
     sight: (p) => p.poly([[1, 9], [9, 3], [17, 9], [9, 15]], C.bone).ell(9, 9, 4, 4, C.blue).ell(9, 9, 1.8, 2, INK).dots('#ffffff', 8, 8).path([[4, 3], [3, 1]], 1, C.gold[2]).path([[9, 1], [9, 0]], 1, C.gold[2]).path([[14, 3], [15, 1]], 1, C.gold[2]),
     track: (p) => p.ell(9, 12, 5, 4.2, C.wood).ell(3.4, 8, 2, 2.6, C.wood).ell(7, 4, 2, 2.8, C.wood).ell(12, 4, 2, 2.8, C.wood).ell(15.6, 8, 2, 2.6, C.wood),
@@ -503,11 +508,8 @@ window.TU_Art = (function () {
   function cord(p) { return p.path([[3, 2], [5, 7], [9, 9], [13, 7], [15, 2]], 1.6, C.wood); }
   const icon = (name) => once('icon' + name, () => { const p = new Px(19, 19); drawn[name](p); p.d = p.d.map((c) => (c === '#000000' ? null : c)); return sprite(p.outline(), 'icon'); });
 
-  // Gear as an icon. The weapons of the other classes are the ones in their hands, only smaller
-  const gearIcon = (h, id) => (!arms[h.cls] || !weapons[id] ? icon(id) : once(`arm${h.cls}${id}`, () => {
-    const p = new Px(40, 40, 0.48), [x, y] = { magician: [18, 26], ranger: [16, 21], thief: [15, 27], tinkerer: [16, 27] }[h.cls];
-    arms[h.cls](p, x, y, id); p.d = p.d.map((c) => (c === '#000000' ? null : c)); return sprite(p.outline(), 'icon');
-  }));
+  const clean = (p) => { p.d = p.d.map((c) => (c === '#000000' ? null : c)); return p; };
+  const gearIcon = (h, id) => once('gear' + id, () => sprite(clean(Gear.icon(window.TU_Items.byId[id])).outline(), 'icon'));
 
   // What stands beside the hero
   const palArt = {

@@ -35,47 +35,56 @@
     },
   };
 
-  /* The classes. add: what each is good at (the same words as on items). power: what pays for the attacks, and what
-     gives it: right (a right answer), swift and streak (on top of it), slip (a mistake), hurt (a blow that lands),
-     dodge (a whole attack dodged), attacked (every attack). help: for when a problem is too hard. */
+  /* The five stats. Every class starts with 15 points, and every level brings one more to give away. */
+  const stats = {
+    might: { name: 'Might', line: '3 more attack with melee weapons, and a 3% better chance that a problem comes with smaller numbers', short: 'melee attack, smaller numbers' },
+    fort: { name: 'Fortitude', line: '6 more health', short: 'health' },
+    nimble: { name: 'Nimbleness', line: '3 more attack with ranged weapons, and easier dodge questions at 3, 6, 9 and 12', short: 'ranged attack, easier dodging' },
+    wits: { name: 'Wits', line: '3 more attack with magic, and 1% more time to solve', short: 'magic attack, time' },
+    luck: { name: 'Luck', line: '2% better chance of a lucky hit, which does half as much again, and 4% more gold', short: 'lucky hits, gold' },
+  };
+
+  /* The classes. points: where the 15 points are. magic: its own attack is magic, so it only counts with a focus or empty hands.
+     power: what pays for the skills, and when it earns 1 more (when: hit, swift, clean, dodge or trouble).
+     trait: what only this class has. first: what it starts with. help: for when a problem is too hard. */
   const classes = {
     barbarian: {
-      name: 'Barbarian', hp: 60, attack: 11, add: {}, colors: ['#e8782c', '#fcc44c', '#b84c28'],
-      line: 'Fights angry, and has the most health of all.',
-      power: { name: 'Fury', right: 1, swift: 1, hurt: 1, slip: 2 },
-      gets: 'Every right answer gives 1 Fury, a Swift one 2. A blow that hits you gives 1, and a mistake makes you so angry that it gives 2.',
+      name: 'Barbarian', points: { might: 5, fort: 5, nimble: 1, wits: 1, luck: 3 }, first: 'Ashwood Club', colors: ['#e8782c', '#fcc44c', '#b84c28'],
+      line: 'Hits hard up close, has the most health of all, and is luckier than it should be.',
+      power: { name: 'Fury', when: 'hit', more: 'when a blow hits you' },
+      trait: { tough: 2, name: 'Thick skin', line: 'With a melee weapon, every blow does 2 less to you, even one that always hits' },
       help: { id: 'rage', name: 'Rage', cost: 3, line: 'Too hard? Breaks the problem into a quick run of easy questions', how: 'If a problem is too hard, rage. It breaks into a quick run of easy questions, and every right answer knocks a piece off.' },
       origin: 'You are a Barbarian, {child} of the hills. You have never owned a book, but you know that anything breaks if you hit it in the right place. An x is only a number that went missing. Find it, and a piece of the road comes back.',
     },
     magician: {
-      name: 'Magician', hp: 56, attack: 12, add: {}, colors: ['#5a78c8', '#b5cfe6', '#354a80'],
-      line: 'Hits hard, breaks easily, and never has to hurry.',
-      power: { name: 'Mana', right: 2, slip: 1 },
-      gets: 'Every right answer gives 2 Mana, fast or slow. A mistake still teaches you something: 1 Mana.',
+      name: 'Magician', points: { might: 1, fort: 2, nimble: 3, wits: 6, luck: 3 }, magic: true, first: 'Hazel Wand', colors: ['#5a78c8', '#b5cfe6', '#354a80'],
+      line: 'The strongest magic of all, but breaks easily.',
+      power: { name: 'Mana', when: 'swift', more: 'when you solve it fast enough to be Swift', free: 'when you solve a problem without a mistake' },
+      trait: { firstCheaper: 1, name: 'Well prepared', line: 'The first skill of every fight costs 1 less' },
       help: { id: 'sight', name: 'Second Sight', cost: 3, line: 'Too hard? Shows four answers, and one of them is true, until the problem is solved', how: 'If a problem is too hard, look with your Second Sight. You see four answers, and one of them is true. Multiply to find out which.' },
       origin: 'You are a Magician, {child} of a candlemaker. Your teachers said that whoever knows the name of a thing has power over it. An x is only a number that lost its name. Say it out loud, and a piece of the road comes back.',
     },
     ranger: {
-      name: 'Ranger', hp: 57, attack: 11, add: { streak: 0.6 }, colors: ['#5b8a48', '#bcd977', '#3a5a3c'],
-      line: 'Patient. Every right answer in a row adds 8% damage instead of 5%.',
-      power: { name: 'Focus', right: 1, streak: 1, slip: 1 },
-      gets: 'A right answer gives 1 Focus, and 2 when the one before it was right as well. A mistake gives 1: now you know where not to look.',
+      name: 'Ranger', points: { might: 1, fort: 2, nimble: 5, wits: 4, luck: 3 }, first: 'Slingshot', colors: ['#5b8a48', '#bcd977', '#3a5a3c'],
+      line: 'The hardest shots, from far away. Weak up close.',
+      power: { name: 'Focus', when: 'clean', more: 'when you solve a problem without a mistake' },
+      trait: { ranged: 3, name: 'Sharp eye', line: '+3 attack with every ranged weapon' },
       help: { id: 'track', name: 'Follow the Trail', cost: 3, line: 'Too hard? Finds half of every answer and stops the clock, until the problem is solved', how: 'If a problem is too hard, follow its trail. Half of the answer is found for you, and the clock stands still while you look for the rest.' },
       origin: 'You are a Ranger, {child} of the last road warden. You can read a week-old footprint in the rain. An x is only a number that walked off, and everything that walks leaves a trail. Follow it, and a piece of the road comes back.',
     },
     thief: {
-      name: 'Thief', hp: 54, attack: 11, add: { forgive: 1, gold: 0.25 }, colors: ['#8a4f8c', '#d49cbc', '#502c58'],
-      line: 'Hard to hit. The first blow that would land in each fight misses, and there is 25% more gold in everything.',
-      power: { name: 'Cunning', right: 1, swift: 1, dodge: 1, slip: 1 },
-      gets: 'Every right answer gives 1 Cunning, a Swift one 2. Dodge a whole attack and you get 1 more. A mistake gives 1.',
+      name: 'Thief', points: { might: 2, fort: 3, nimble: 5, wits: 2, luck: 3 }, first: 'Cracked Dagger', colors: ['#8a4f8c', '#d49cbc', '#502c58'],
+      line: 'Fights up close or from afar, and soon dodges better than anyone.',
+      power: { name: 'Cunning', when: 'dodge', more: 'when you dodge every blow of an attack' },
+      trait: { gold: 0.25, name: 'Light fingers', line: '25% more gold in everything' },
       help: { id: 'swap', name: 'Sleight of Hand', cost: 3, line: 'Too hard? Swaps the problem for one of the same kind with small numbers', how: 'If a problem is too hard, use some Sleight of Hand. You pocket the big numbers and leave small ones. The problem stays the same kind.' },
       origin: 'You are a Thief, {child} of nobody in particular. You know every trick there is for making things disappear. Whoever took these numbers is good, but you are better. An x is only stolen goods. Steal it back, and a piece of the road comes back too.',
     },
     tinkerer: {
-      name: 'Tinkerer', hp: 57, attack: 10, add: { armor: 1, thrift: 0.2 }, colors: ['#b47a50', '#ffe898', '#6b4038'],
-      line: 'Always prepared. Every blow does 1 less, and the peddler charges 20% less.',
-      power: { name: 'Scrap', right: 1, attacked: 1, slip: 2 },
-      gets: 'Every right answer gives 1 Scrap. Every attack on you leaves 1 lying around, and a mistake gives 2: broken parts are still parts.',
+      name: 'Tinkerer', points: { might: 1, fort: 4, nimble: 3, wits: 5, luck: 2 }, magic: true, first: 'Hazel Wand', colors: ['#b47a50', '#ffe898', '#6b4038'],
+      line: 'Tough for someone who fights with magic, and always knows a good price.',
+      power: { name: 'Scrap', when: 'trouble', more: 'when something goes wrong: a mistake, or a blow that hits you' },
+      trait: { thrift: 0.2, shelf: 1, name: 'Old customer', line: 'Shops are 20% cheaper for you, and show 1 more item' },
       help: { id: 'bench', name: 'Test Bench', cost: 3, line: 'Too hard? Shows what your answer comes to while you type, until the problem is solved', how: 'If a problem is too hard, put it on your Test Bench. It shows what your answer comes to while you type, so you can try things out without making a mistake.' },
       origin: 'You are a Tinkerer, {child} of a clockmaker. You have never met a thing you could not take apart and put back together. An x is only a missing part. Work out which one fits, and a piece of the road comes back.',
     },
@@ -85,65 +94,57 @@
      bench: seconds the Test Bench adds. */
   const rage = { time: 10, step: 0.1, max: 0.5, bench: 30 };
 
-  /* The attacks each class pays for. cost: power it takes. level: when you learn it.
-     On your next hits: hits: how many, bonus: extra damage (0.8 = +80%, a list gives one for each hit),
-       streak: more for each right answer in your streak, clean: more without a mistake on this problem,
-       low: more when the enemy is below half its health, heal: part of the damage that heals you, swift: counts as Swift,
-       still: the clock stands still until then, steal: takes a potion, once per fight.
-     Against the next attack: later: moves it comes later, soften: part of its damage, miss: its first blows that miss,
-       shield: blows that do nothing, whenever they come.
-     Beside you: pal: { moves: how many right answers it stays for, part: of your attack, done after each of them,
-       most: how many you can have, wait: only once, at the end }. burn: the same, starting after the hit.
-     free: what it says in a Leisure Run, when the clock in the line makes no sense. */
+  /* The skills. cost: power it takes. level: when you learn it. mult: how many times as hard it hits as your main weapon alone.
+     On the hit: fire: sets on fire and stops the Hydra's heads, burn: turns the fire goes on, area: hits mirror images too,
+       heads: Hydra heads it cuts on top, pierce: goes through shells, spikes and mirror images, crack: shells and spikes are gone for good,
+       row: more for each problem in a row without a mistake, up to most. clean: more without a mistake. low: more below half its health.
+       heal: part of the damage that heals you. noheal: turns the enemy can't heal. steal: the gold it carries.
+       still: no clock on this problem. swift: counts as Swift.
+     On the enemy's next attack: skip: it doesn't come, half: half of its blows don't come, miss: so many blows miss, soften: part of its damage,
+       slow: seconds more for each blow. dome: blows that do nothing, whenever they come.
+     pal: { turns, part: of a normal hit, most }: fights beside you. wait: goes off after your next problem, that many times as hard. */
   const attacks = {
-    skull:  { cls: 'barbarian', name: 'Skull Splitter', cost: 2, level: 1, hits: 1, bonus: 0.8, line: '+80% damage on your next hit' },
-    cry:    { cls: 'barbarian', name: 'War Cry', cost: 3, level: 2, later: 1, soften: 0.5, line: 'The next attack on you comes one move later and does half damage' },
-    thirst: { cls: 'barbarian', name: 'Blood Thirst', cost: 3, level: 3, hits: 1, bonus: 0.4, heal: 0.5, line: '+40% damage on your next hit, and half the damage heals you' },
-    whirl:  { cls: 'barbarian', name: 'Whirlwind', cost: 4, level: 4, hits: 3, bonus: 0.6, line: '+60% damage on your next 3 hits' },
-    world:  { cls: 'barbarian', name: 'Worldbreaker', cost: 6, level: 5, hits: 1, bonus: 2.5, line: '+250% damage on your next hit' },
+    skull:  { cls: 'barbarian', name: 'Skull Splitter', cost: 2, level: 1, mult: 1.8, line: 'Hits 1.8 times as hard' },
+    cry:    { cls: 'barbarian', name: 'War Cry', cost: 3, level: 2, mult: 1, half: true, line: 'A normal hit, and half of its next blows don\'t come' },
+    thirst: { cls: 'barbarian', name: 'Blood Thirst', cost: 3, level: 3, mult: 1.3, heal: 0.25, noheal: 2, line: 'Hits 1.3 times as hard. A quarter of it heals you, and it can\'t heal for 2 turns' },
+    whirl:  { cls: 'barbarian', name: 'Whirlwind', cost: 4, level: 4, mult: 2, area: true, heads: 2, line: 'Hits twice as hard, mirror images too. Cuts 2 more Hydra heads' },
+    world:  { cls: 'barbarian', name: 'Worldbreaker', cost: 6, level: 5, mult: 3, skip: true, line: 'Hits 3 times as hard, and its next attack doesn\'t come' },
 
-    fireball: { cls: 'magician', name: 'Fireball', cost: 2, level: 1, hits: 1, bonus: 0.5, burn: { moves: 2, part: 0.25 }, line: '+50% damage on your next hit, and the fire burns on for 2 more right answers' },
-    frost:    { cls: 'magician', name: 'Frost Chains', cost: 3, level: 2, later: 2, soften: 0.5, line: 'The next attack on you comes 2 moves later and does half damage' },
-    stop:     { cls: 'magician', name: 'Stopped Time', cost: 3, level: 3, hits: 1, bonus: 0.2, still: true, swift: true, line: 'The clock stands still until your next hit, which does +20% damage and counts as Swift', free: '+80% damage on your next hit' },
-    chain:    { cls: 'magician', name: 'Chain Lightning', cost: 5, level: 4, hits: 3, bonus: [0.3, 0.6, 0.9], line: '+30%, then +60%, then +90% damage on your next 3 hits' },
-    star:     { cls: 'magician', name: 'Falling Star', cost: 6, level: 5, hits: 1, bonus: 2, later: 1, line: '+200% damage on your next hit, and the next attack comes one move later' },
+    fireball: { cls: 'magician', name: 'Fireball', cost: 2, level: 1, mult: 1.3, fire: true, burn: 2, line: 'Hits 1.3 times as hard, and it burns for 2 turns' },
+    frost:    { cls: 'magician', name: 'Frost Chains', cost: 3, level: 2, mult: 1, soften: 0.5, slow: 1, line: 'A normal hit. Its next attack does half damage, and you get 1 second more for each blow', free: { line: 'A normal hit, and its next attack does half damage' } },
+    stop:     { cls: 'magician', name: 'Stopped Time', cost: 3, level: 3, mult: 1.3, still: true, swift: true, line: 'Hits 1.3 times as hard. No clock on this problem, and it counts as Swift', free: { mult: 1.9, line: 'Hits 1.9 times as hard' } },
+    chain:    { cls: 'magician', name: 'Chain Lightning', cost: 4, level: 4, mult: 2, area: true, heads: 2, line: 'Hits twice as hard, mirror images too. Cuts 2 more Hydra heads' },
+    star:     { cls: 'magician', name: 'Falling Star', cost: 6, level: 5, mult: 3.2, pierce: true, area: true, line: 'Hits 3.2 times as hard, through shells, spikes and mirror images' },
 
-    heart:  { cls: 'ranger', name: 'Heartseeker', cost: 2, level: 1, hits: 1, bonus: 0.5, streak: 0.1, line: '+50% damage on your next hit, and 10% more for each right answer in your streak' },
-    snare:  { cls: 'ranger', name: 'Thorn Snare', cost: 3, level: 2, later: 1, miss: 2, line: 'The next attack comes one move later, and its first 2 blows miss' },
-    wolf:   { cls: 'ranger', name: 'Call of the Wolf', cost: 3, level: 3, pal: { moves: 4, part: 0.45, most: 1, word: 'Wolf' }, line: 'A wolf fights beside you and bites after each of your next 4 right answers' },
-    storm:  { cls: 'ranger', name: 'Arrow Storm', cost: 4, level: 4, hits: 2, bonus: 0.85, line: '+85% damage on your next 2 hits' },
-    dragon: { cls: 'ranger', name: 'Dragon Arrow', cost: 6, level: 5, hits: 1, bonus: 1.9, burn: { moves: 3, part: 0.3 }, line: '+190% damage on your next hit, and the fire burns on for 3 more right answers' },
+    heart:  { cls: 'ranger', name: 'Heartseeker', cost: 2, level: 1, mult: 1.6, row: 0.1, most: 0.5, line: 'Hits 1.6 times as hard, and a bit more for each problem in a row without a mistake' },
+    snare:  { cls: 'ranger', name: 'Thorn Snare', cost: 3, level: 2, mult: 1, miss: 2, line: 'A normal hit, and the first 2 blows of its next attack miss' },
+    wolf:   { cls: 'ranger', name: 'Call of the Wolf', cost: 3, level: 3, mult: 1, pal: { turns: 3, part: 1 / 3, most: 1, word: 'Wolf' }, line: 'A normal hit, and a wolf bites for 3 turns, each time a third of a normal hit' },
+    storm:  { cls: 'ranger', name: 'Arrow Storm', cost: 4, level: 4, mult: 2, area: true, heads: 2, line: 'Hits twice as hard, mirror images too. Cuts 2 more Hydra heads' },
+    dragon: { cls: 'ranger', name: 'Dragon Arrow', cost: 6, level: 5, mult: 2.3, fire: true, burn: 3, line: 'Hits 2.3 times as hard, and it burns for 3 turns' },
 
-    stab:    { cls: 'thief', name: 'Backstab', cost: 2, level: 1, hits: 1, bonus: 0.5, clean: 0.5, line: '+50% damage on your next hit, and twice that without a mistake on this problem' },
-    smoke:   { cls: 'thief', name: 'Smoke Bomb', cost: 3, level: 2, miss: 3, line: 'The first 3 blows of the next attack miss you' },
-    pocket:  { cls: 'thief', name: 'Pickpocket', cost: 3, level: 3, hits: 1, bonus: 0.6, steal: true, line: '+60% damage on your next hit, and you take a potion, once per fight' },
-    cuts:    { cls: 'thief', name: 'Thousand Cuts', cost: 4, level: 4, hits: 4, bonus: 0.45, line: '+45% damage on your next 4 hits' },
-    shadow:  { cls: 'thief', name: 'Shadow Strike', cost: 6, level: 5, hits: 1, bonus: 1.7, low: 1.7, line: '+170% damage on your next hit, and twice that when the enemy is below half its health' },
+    stab:    { cls: 'thief', name: 'Backstab', cost: 2, level: 1, mult: 1.6, clean: 0.6, line: 'Hits 1.6 times as hard, or 2.2 times without a mistake' },
+    smoke:   { cls: 'thief', name: 'Smoke Bomb', cost: 3, level: 2, mult: 1, miss: 3, line: 'A normal hit, and the first 3 blows of its next attack miss' },
+    pocket:  { cls: 'thief', name: 'Pickpocket', cost: 3, level: 3, mult: 1.3, steal: true, line: 'Hits 1.3 times as hard, and takes the gold it carries' },
+    cuts:    { cls: 'thief', name: 'Thousand Cuts', cost: 4, level: 4, mult: 2, area: true, heads: 2, line: 'Hits twice as hard, mirror images too. Cuts 2 more Hydra heads' },
+    shadow:  { cls: 'thief', name: 'Shadow Strike', cost: 6, level: 5, mult: 2.6, low: 0.9, line: 'Hits 2.6 times as hard, or 3.5 times when it is below half its health' },
 
-    keg:    { cls: 'tinkerer', name: 'Powder Keg', cost: 2, level: 1, hits: 1, bonus: 0.85, line: '+85% damage on your next hit' },
-    dome:   { cls: 'tinkerer', name: 'Tin Dome', cost: 3, level: 2, shield: 3, line: 'The next 3 blows that would hit you do nothing, whenever they come' },
-    turret: { cls: 'tinkerer', name: 'Clockwork Turret', cost: 3, level: 3, pal: { moves: Infinity, part: 0.25, most: 3, word: 'Turret' }, line: 'Shoots after each of your right answers, for the whole fight. You can build 3' },
-    hammer: { cls: 'tinkerer', name: 'Steam Hammer', cost: 4, level: 4, hits: 1, bonus: 1.3, later: 1, line: '+130% damage on your next hit, and the next attack comes one move later' },
-    doom:   { cls: 'tinkerer', name: 'Doomsday Clock', cost: 6, level: 5, pal: { moves: 2, part: 5, most: 1, wait: true, word: 'Doomsday Clock' }, line: 'Goes off after your second right answer from now and does 5 times your attack' },
+    keg:    { cls: 'tinkerer', name: 'Powder Keg', cost: 2, level: 1, mult: 1.7, fire: true, line: 'Hits 1.7 times as hard, with fire. One blast, it doesn\'t burn on' },
+    dome:   { cls: 'tinkerer', name: 'Tin Dome', cost: 3, level: 2, mult: 1, dome: 2, line: 'A normal hit, and the next 2 blows that would hit you do nothing' },
+    turret: { cls: 'tinkerer', name: 'Clockwork Turret', cost: 3, level: 3, mult: 1, pal: { turns: Infinity, part: 0.25, most: 2, word: 'Turret' }, line: 'A normal hit, and a turret that shoots every turn, a quarter of a normal hit. You can build 2' },
+    hammer: { cls: 'tinkerer', name: 'Steam Hammer', cost: 4, level: 4, mult: 2.2, crack: true, line: 'Hits 2.2 times as hard, and cracks shells and spikes for the rest of the fight' },
+    doom:   { cls: 'tinkerer', name: 'Doomsday Clock', cost: 6, level: 5, wait: 4, line: 'No hit now. After your next problem it goes off, 4 times as hard' },
   };
 
   /* Pace. time and dodge: how many times the normal time you get. free: no timer at all.
      Things marked timed: true only help against the clock, so a run without one leaves them out. */
   const paces = {
-    standard: { name: 'Standard', time: 1, dodge: 1, line: '45 seconds to over 2 minutes per problem, about 3 seconds per dodge' },
+    standard: { name: 'Standard', time: 1, dodge: 1, line: '2 to 5 minutes for a whole problem, 2 to 3 seconds per dodge' },
     relaxed: { name: 'Relaxed', time: 2, dodge: 1.5, line: 'twice the time on problems, half as much again to dodge' },
     leisure: { name: 'Leisure Run', time: 1, dodge: 1, free: true, line: 'no timer at all, not even for dodging, and so no Swift bonus' },
   };
 
-  // What you can train when you level up
-  const training = {
-    might: { name: 'Might', line: '+2 attack', add: { attack: 2 } },
-    mind: { name: 'Mind', line: '+10% time on problems', add: { time: 0.1 }, timed: true },
-    grace: { name: 'Grace', line: '+0.25 s to dodge each blow', add: { dodge: 0.25 }, timed: true },
-    vigor: { name: 'Vigor', line: '+10 health', add: { hp: 10 } },
-  };
-
-  /* tier: from which part of the forest it can turn up (0 to 3). as: what the other classes call it */
+  /* The gear of the first version. The game itself wears what is in items.js. This is how heroes look in the arena, which only knows
+     these, and what journeys from before then had (now, by class: what it has become). */
   const items = {
     club:      { slot: 'weapon', name: 'Old Club', tier: 9, price: 0, add: {}, line: 'It is a stick, but thicker.',
       as: { magician: 'Old Staff', ranger: 'Old Bow', thief: 'Old Knife', tinkerer: 'Old Wrench' }, lines: { magician: 'A walking stick with ambitions.', ranger: 'It has been shot at many things and has hit some.', thief: 'Mostly used for cheese, until now.', tinkerer: 'Fits nothing. Hits everything.' } },
@@ -169,69 +170,126 @@
   };
 
   const potions = {
-    draught: { name: 'Healing Draught', price: 15, line: 'Restores 30 health' },
-    sand:    { name: 'Pinch of Sand', price: 12, line: '+30 s on this problem, and a longer Swift zone', timed: true },
-    fire:    { name: 'Fire Root', price: 18, line: '+100% damage on your next hit' },
+    draught: { name: 'Healing Draught', price: 15, line: 'Gives 30 health back' },
+    sand:    { name: 'Pinch of Sand', price: 12, line: '+30 s on this problem, and a longer Swift zone', timed: true, solving: true },
+    fire:    { name: 'Fire Root', price: 18, line: 'Your next hit does twice as much, and counts as fire' },
     stone:   { name: 'Stone Skin', price: 18, line: 'The next attack does no damage' },
-    feather: { name: 'Owl Feather', price: 10, line: 'Shows a hint' },
+    feather: { name: 'Owl Feather', price: 10, line: 'Shows a hint', solving: true },
   };
 
-  /* moves: your moves between two attacks. blows: attacks to dodge, one quick solve each.
-     quick: seconds per blow. level: how hard the quick solves are (1 to 4). */
+  /* What an enemy can have on top. from: the first place where it turns up. not: never together with these.
+     clock: only about time, so a run without a timer leaves it out. */
+  const effects = {
+    spiky: { name: 'Spiky', from: 0, line: 'Every melee hit you land costs you 3 health', helps: 'a shield, or fighting from afar' },
+    greedy: { name: 'Greedy', from: 0, line: 'A blow that hits you takes 3 gold. You get it back when you win', helps: 'dodging' },
+    sleepy: { name: 'Sleepy', from: 0, line: 'Attacks only every second turn, but twice as hard', helps: 'a skill that stops blows, just before it wakes up', not: ['fleeing'] },
+    lucky: { name: 'Lucky', from: 0, line: 'A quarter more health, and twice the gold', helps: 'nothing, enjoy it' },
+    quick: { name: 'Quick', from: 0, line: 'One more blow in every attack', helps: 'foot wear', not: ['heavy'] },
+    fleeing: { name: 'Fleeing', from: 0, line: 'Runs off with its gold after 3 turns', helps: 'hitting hard', not: ['sleepy', 'undying'] },
+    poisonous: { name: 'Poisonous', from: 1, line: 'A blow that hits you poisons you: 4 health a turn, for 3 turns', helps: 'the Herb Mask' },
+    shelled: { name: 'Shelled', from: 1, line: 'Its hard shell swallows part of every hit. Magic goes through', helps: 'one big hit instead of two small ones' },
+    healing: { name: 'Healing', from: 1, line: 'Heals a little every turn', helps: 'fire' },
+    raging: { name: 'Raging', from: 1, line: 'Below half its health, its blows do half as much again', helps: 'a big skill to finish it' },
+    heavy: { name: 'Heavy', from: 1, line: 'All its blows come as one, and that one is very hard', helps: 'dodging, or a skill that stops a blow', not: ['quick'] },
+    draining: { name: 'Draining', from: 1, line: 'A blow that hits you takes 1 {power}', helps: 'dodging' },
+    dusty: { name: 'Dusty', from: 2, line: 'Half a second less to dodge each blow', helps: 'foot wear', clock: true },
+    mirrored: { name: 'Mirrored', from: 2, line: 'A mirror image takes your hit, and is back two turns later', helps: 'two weapons, or a skill that hits mirror images too' },
+    frosty: { name: 'Frosty', from: 2, line: 'Breathes frost that always hits, in turn 1, 4, 7 and so on', helps: 'the Frost Hood', not: ['burning'] },
+    chilling: { name: 'Chilling', from: 2, line: 'A quarter of your time to solve is gone from the start', helps: 'charms with more time', clock: true },
+    watchful: { name: 'Watchful', from: 2, line: 'Swift doesn\'t count', helps: 'taking your time', clock: true },
+    stubborn: { name: 'Stubborn', from: 2, line: 'In the first 2 turns, skills hit no harder than a normal attack', helps: 'saving your {power}' },
+    burning: { name: 'Burning', from: 3, line: 'Breathes fire that always hits, in turn 1, 4, 7 and so on', helps: 'the Circlet of Fire, or a Soot Mask', not: ['frosty'] },
+    webbed: { name: 'Webbed', from: 3, line: 'Ties up your off-hand for the first 2 turns', helps: 'a weapon for both hands' },
+    cursed: { name: 'Cursed', from: 3, line: 'A mistake costs you a whole blow, not half', helps: 'being careful' },
+    bursting: { name: 'Bursting', from: 3, line: 'When it falls, a last blast of fire always hits', helps: 'enough health, or the Circlet of Fire' },
+    undying: { name: 'Undying', from: 3, line: 'Gets up once more, with a third of its health', helps: 'saving a skill', not: ['fleeing'] },
+    calling: { name: 'Calling', from: 3, line: 'From turn 3 a friend helps it: one more blow', helps: 'hitting hard' },
+  };
+
+  /* What you fight. blows: dodge questions in every attack. damage: health each of them costs. fx: effects it always has.
+     flies: melee weapons do 5 less. sure: { el, name, damage, every, from }: an attack that always hits, instead of its blows.
+     heals: health back every turn. slip: what a mistake costs (without it: half a blow).
+     twist: what a wrong math move does on top. xp, gold and carry (for Pickpocket) of the ordinary ones are in places. */
   const enemies = {
     boar: {
-      name: 'Bramble Boar', hp: 95, blows: 2, damage: 12, moves: 2, quick: 3.2, level: 1, xp: 45, gold: 35,
+      name: 'Bramble Boar', place: 0, hp: 220, blows: 2, damage: 12, xp: 45, gold: 35, carry: 20, guardian: true,
       types: { gcf2: 1 }, trait: 'Charges twice in every attack.', intro: 'It has grown thorns where its bristles were, and it is standing on your road.',
     },
     troll: {
-      name: 'Moss Troll', hp: 210, blows: 2, damage: 22, moves: 2, quick: 2.9, level: 2, xp: 70, gold: 50, regrow: 10,
-      types: { tri: 4, gtri: 2, gcf2: 1 }, trait: 'Slow and heavy. Regrows 10 health with every blow that lands.', intro: 'What looked like a hill stands up and turns around.',
+      name: 'Moss Troll', place: 1, hp: 480, blows: 2, damage: 22, xp: 70, gold: 50, carry: 30, guardian: true, heals: 15, twist: 'heal',
+      sure: { el: 'poison', name: 'Poison cloud', damage: 20, every: 2, from: 2 },
+      types: { tri: 4, gtri: 2, gcf2: 1 }, trait: 'Heals 15 health every turn. Every second turn it breathes out a poison cloud that always hits.', wrong: 'a wrong math move heals it once more', intro: 'What looked like a hill stands up and turns around.',
     },
     stag: {
-      name: 'Mirror Stag', hp: 310, blows: 4, damage: 17, moves: 2, quick: 2.5, level: 3, xp: 95, gold: 70,
-      types: { sq: 3, sq2: 2, gsq: 2, tri: 1 }, trait: 'Four quick blows in every attack.', intro: 'Two stags step out of the mist. One of them is a reflection.',
+      name: 'Mirror Stag', place: 2, hp: 700, blows: 4, damage: 20, xp: 95, gold: 70, carry: 40, guardian: true, twist: 'reflect',
+      types: { sq: 3, sq2: 2, gsq: 2, tri: 1 }, trait: 'Four quick blows in every attack. All four together knock out almost anyone.', wrong: 'after a wrong math move, half of your next hit bounces off', intro: 'Two stags step out of the mist. One of them is a reflection.',
     },
     hydra: {
-      name: 'The Hydra', hp: 720, blows: 0, damage: 28, moves: 2, quick: 2.4, level: 4, xp: 220, gold: 150, boss: true,
+      name: 'The Hydra', place: 3, hp: 900, blows: 0, damage: 12, xp: 220, gold: 150, carry: 60, guardian: true, boss: true, heads: 9, slip: 14, twist: 'head',
+      sure: { el: 'fire', name: 'Breath of fire', damage: 40, every: 3, from: 3 },
       types: {}, phases: [{ tri: 3, sq: 1 }, { atri: 2, gtri: 2, gsq: 1 }, { cub: 1 }],
-      trait: 'Every head still standing strikes. Cut them all and they grow back.', intro: 'The road ends in black water. Heads rise out of it, and each one is a root of the same equation.',
+      trait: 'Nine heads. Three heads bite together, 12 damage each. Every x you find cuts one off, and 2 grow back every second turn. After fire it takes them 4 turns. Every third turn it breathes fire that always hits.', wrong: 'after a wrong math move, a head grows back',
+      intro: 'The road ends in black water. Heads rise out of it, more and more of them.',
     },
-    // the small ones: you only meet them in endless mode
-    hare: {
-      name: 'Thistle Hare', hp: 60, blows: 1, damage: 9, moves: 2, quick: 3.2, level: 1,
-      types: { gcf1: 1, gcf2: 2 }, trait: 'One quick kick in every attack.', intro: 'Its ears are leaves, and it does not like being looked at.',
-    },
-    toad: {
-      name: 'Spore Toad', hp: 135, blows: 1, damage: 19, moves: 2, quick: 3, level: 2,
-      types: { tri: 4, gtri: 2, gcf2: 1 }, trait: 'One heavy lash of its tongue in every attack.', intro: 'It has sat still for so long that mushrooms moved in.',
-    },
-    moth: {
-      name: 'Glass Moth', hp: 200, blows: 3, damage: 13, moves: 2, quick: 2.6, level: 3,
-      types: { sq: 3, sq2: 2, gsq: 2 }, trait: 'Three light blows in every attack.', intro: 'You can see the stars through its wings.',
-    },
-    bat: {
-      name: 'Lantern Bat', hp: 270, blows: 2, damage: 23, moves: 2, quick: 2.5, level: 4,
-      types: { atri: 3, gtri: 1, tri: 1, cub: 1 }, trait: 'Swoops twice in every attack.', intro: 'Someone\'s lantern went missing. This is where it went.',
-    },
-    wisp: {
-      name: 'Stray Wisp', hp: 55, blows: 1, damage: 5, moves: 3, quick: 3, level: 1,
-      types: {}, trait: 'Carries the kinds of problems you missed.', intro: 'A small light with a grudge.',
-    },
+
+    // The Edge
+    hare: { name: 'Thistle Hare', place: 0, size: 0.9, blows: 1, damage: 9, fx: ['fleeing'], intro: 'Its ears are leaves, and it does not like being looked at.' },
+    hedgehog: { name: 'Bramble Hedgehog', place: 0, size: 1, blows: 1, damage: 8, fx: ['spiky'], intro: 'It rolls up. Then it rolls towards you.' },
+    rat: { name: 'Acorn Rat', place: 0, size: 0.9, blows: 2, damage: 5, intro: 'It has hidden acorns everywhere, and now it can\'t remember where. That is somehow your fault.' },
+    goblin: { name: 'Twig Goblin', place: 0, size: 1, blows: 1, damage: 11, intro: 'A bundle of twigs with opinions, and a very big stick.' },
+    piglet: { name: 'Mud Piglet', place: 0, size: 1.2, blows: 1, damage: 10, intro: 'The boar\'s youngest. It wants to be just like its father.' },
+    crow: { name: 'Road Crow', place: 0, size: 0.8, blows: 2, damage: 6, flies: true, intro: 'It has been watching you since the first bend, and it likes shiny things.' },
+    // The Mosswood
+    toad: { name: 'Spore Toad', place: 1, size: 1, blows: 1, damage: 16, fx: ['poisonous'], intro: 'It has sat still for so long that mushrooms moved in.' },
+    beetle: { name: 'Bark Beetle', place: 1, size: 0.9, blows: 1, damage: 17, fx: ['shelled'], intro: 'You thought it was a tree stump until it lowered its horn.' },
+    wolf: { name: 'Moss Wolf', place: 1, size: 1, blows: 2, damage: 11, intro: 'It lay down for a nap a hundred years ago. You just stepped on its tail.' },
+    snail: { name: 'Bog Snail', place: 1, size: 1.3, blows: 1, damage: 15, intro: 'Slow, wet, and not going to move aside for you.' },
+    viper: { name: 'Fern Viper', place: 1, size: 0.85, blows: 2, damage: 12, intro: 'One of the ferns is looking at you.' },
+    brute: { name: 'Stump Brute', place: 1, size: 1.15, blows: 1, damage: 21, intro: 'Somebody cut this tree down once. It has not forgotten.' },
+    // The Glass Glade
+    moth: { name: 'Glass Moth', place: 2, size: 0.9, blows: 3, damage: 10, flies: true, fx: ['dusty'], intro: 'You can see the stars through its wings.' },
+    fox: { name: 'Mist Fox', place: 2, size: 0.9, blows: 2, damage: 13, fx: ['mirrored'], intro: 'There are two of it. There is one of it. There are two of it.' },
+    heron: { name: 'Frost Heron', place: 2, size: 1, blows: 1, damage: 25, flies: true, intro: 'It stands on one leg and waits for something to move. You just moved.' },
+    crab: { name: 'Crystal Crab', place: 2, size: 1.15, blows: 2, damage: 15, intro: 'It has decorated itself with everything that shines, and it needs one more piece.' },
+    owl: { name: 'Pale Owl', place: 2, size: 1, blows: 2, damage: 14, flies: true, intro: 'Its head turns all the way round, and then once more.' },
+    lizard: { name: 'Shard Lizard', place: 2, size: 1, blows: 3, damage: 10, intro: 'It drops its tail. The tail is made of glass, and it lands point down.' },
+    // The Deep Roots
+    bat: { name: 'Lantern Bat', place: 3, size: 0.9, blows: 2, damage: 17, flies: true, fx: ['burning'], intro: 'Someone\'s lantern went missing. This is where it went.' },
+    spider: { name: 'Root Spider', place: 3, size: 1, blows: 2, damage: 18, fx: ['webbed'], intro: 'Those were not roots.' },
+    bear: { name: 'Blind Bear', place: 3, size: 1.2, blows: 1, damage: 36, intro: 'It can\'t see you. It can hear your heart, though.' },
+    mole: { name: 'Armored Mole', place: 3, size: 1.1, blows: 2, damage: 18, intro: 'It found an old suit of armor down here, and it fits.' },
+    worm: { name: 'Rot Worm', place: 3, size: 1, blows: 1, damage: 32, intro: 'The front end is the one with the teeth. So is the back end.' },
+    gecko: { name: 'Cave Lizard', place: 3, size: 0.95, blows: 3, damage: 12, intro: 'It walks along the ceiling until it is right above you.' },
+
+    wisp: { name: 'Stray Wisp', place: 0, blows: 1, damage: 5, wisp: true, intro: 'A small light with a grudge.', trait: 'Carries the kinds of problems you missed.' },
   };
 
-  /* The 12 steps. Every third one is a fight. There is a camp before steps 1, 4, 7 and 10. */
-  const steps = [
-    { kind: 'road', type: 'gcf1', name: 'The Fallen Oak', scene: 'A fallen oak blocks the road. Find what its two halves share and it rolls aside.', time: 75 },
-    { kind: 'road', type: 'gcf2', name: 'Stepping Stones', scene: 'The stones have sunk into the stream. Pull out what they have in common to raise them.', time: 80 },
+  /* The road: 8 steps in each of the four places. There is a camp with a shop before the first, and a campfire after the fourth.
+     quick: seconds for each blow. hp: health of an ordinary creature. xp, gold, carry: what it is worth, and the gold it has on it.
+     odds: how often an ordinary creature has an effect, two: how often it is two. easier: the kinds of problems for a second weapon.
+     sure, shell: how hard fire and frost hit, and how much a hard shell swallows. fixed: what every camp there sells. */
+  const places = [
+    { quick: 3.2, hp: 110, xp: 10, gold: 8, carry: 6, odds: 0.15, two: 0, sure: 0, shell: 15, types: { gcf1: 1, gcf2: 2 }, easier: ['gcf2'], fixed: ['Wooden Shield', 'Soft Boots'] },
+    { quick: 2.9, hp: 180, xp: 14, gold: 12, carry: 9, odds: 0.3, two: 0, sure: 0, shell: 22, types: { tri: 4, gtri: 2, gcf2: 1 }, easier: ['gcf2', 'tri'], fixed: ['Herb Mask', 'Marsh Boots'] },
+    { quick: 2.5, hp: 230, xp: 18, gold: 16, carry: 12, odds: 0.45, two: 0.25, sure: 14, shell: 28, types: { sq: 3, sq2: 2, gsq: 2, tri: 1 }, easier: ['tri', 'sq'], fixed: ['Snow Boots', 'Frosted Oak Shield'] },
+    { quick: 2.4, hp: 280, xp: 22, gold: 20, carry: 15, odds: 0.6, two: 0.25, sure: 16, shell: 34, types: { atri: 3, gtri: 1, tri: 1, cub: 1 }, easier: ['tri', 'sq'], fixed: ['Soot Mask', 'Ironroot Shield'] },
+  ];
+  const beast = { kind: 'beast' }, steps = [
+    { kind: 'road', type: 'gcf1', name: 'The Fallen Oak', scene: 'A fallen oak blocks the road. Find what its two halves share and it rolls aside.', time: 75 }, beast, beast,
+    { kind: 'road', type: 'gcf2', name: 'Stepping Stones', scene: 'The stones have sunk into the stream. Pull out what they have in common to raise them.', time: 80 }, beast,
+    { kind: 'road', type: 'gcf2', look: 'cart', name: 'The Stuck Cart', scene: 'A cart sits up to its axles in mud, and its load is in the way. Find what every crate shares and lift them out together.', time: 80 }, beast,
     { kind: 'fight', enemy: 'boar', name: 'Bramble Boar' },
-    { kind: 'road', type: 'pair', name: 'The Twin Knots', scene: 'Two ropes hold the bridge up, each tied with a number. The knots only take the right pair.', time: 60 },
-    { kind: 'road', type: 'tri', easy: true, name: 'The Hollow Gate', scene: 'A gate has grown shut between two trees. It opens for two brackets.', time: 100 },
+    { kind: 'road', type: 'pair', name: 'The Twin Knots', scene: 'Two ropes hold the bridge up, each tied with a number. The knots only take the right pair.', time: 60 }, beast, beast,
+    { kind: 'road', type: 'tri', easy: true, name: 'The Hollow Gate', scene: 'A gate has grown shut between two trees. It opens for two brackets.', time: 100 }, beast,
+    { kind: 'road', type: 'gtri', name: 'The Sunken Well', scene: 'The road has sunk around an old well. Take off the lid first, then turn the wheel.', time: 120 }, beast,
     { kind: 'fight', enemy: 'troll', name: 'Moss Troll' },
-    { kind: 'road', type: 'sq', name: 'The Still Pond', scene: 'The road runs into a pond and comes out of its reflection.', time: 75 },
-    { kind: 'road', type: 'gsq', name: 'The Frozen Fork', scene: 'Two layers of ice. Take off the first, then break the second.', time: 110 },
+    { kind: 'road', type: 'sq', name: 'The Still Pond', scene: 'The road runs into a pond and comes out of its reflection.', time: 75 }, beast, beast,
+    { kind: 'road', type: 'sq2', name: 'The Glass Bridge', scene: 'A bridge of glass, and half of it is only a reflection. Two brackets show which half will hold you.', time: 90 }, beast,
+    { kind: 'road', type: 'gsq', name: 'The Frozen Fork', scene: 'Two layers of ice. Take off the first, then break the second.', time: 110 }, beast,
     { kind: 'fight', enemy: 'stag', name: 'Mirror Stag' },
-    { kind: 'road', type: 'acpair', name: 'The Lantern Pair', scene: 'Two dark lanterns mark the way into the deep forest. Each wants its number.', time: 80 },
-    { kind: 'road', type: 'atri', name: 'The Rootway', scene: 'Roots as thick as houses. Only a great cleave gets through.', time: 160 },
+    { kind: 'road', type: 'acpair', name: 'The Lantern Pair', scene: 'Two dark lanterns mark the way into the deep forest. Each wants its number.', time: 80 }, beast, beast,
+    { kind: 'road', type: 'atri', name: 'The Rootway', scene: 'Roots as thick as houses. Only a great cleave gets through.', time: 160 }, beast,
+    { kind: 'road', type: 'cub', name: 'The Knotted Heart', scene: 'All the roots meet here, in one big knot. Loosen what they share, then pull the rest apart.', time: 170 }, beast,
     { kind: 'fight', enemy: 'hydra', name: 'The Hydra' },
   ];
   const sections = [
@@ -241,11 +299,10 @@
     { name: 'The Deep Roots', camp: 'Last Light Camp', small: 'bat', big: 'hydra', like: '2x² + 7x + 3' },
   ];
 
-  /* Endless mode: one creature after another in a place you have reached. extra: how much XP and gold there is
-     to earn on top of what the place's own road gives (0.25 = 25% more). After that, fights there give nothing.
-     small, big, wisp: the part of that extra one creature pays. every: each so many creatures the big one comes.
-     hp, damage: how much tougher each next creature is. bigHP: health of the big one compared to the road.
-     heal: part of your health you get back after each creature. */
+  /* Endless mode: one creature after another in a place you have reached. Gold never runs out there. XP does: extra is how much there is
+     on top of what the place's own road gives (0.25 = 25% more). small, big, wisp: the part of that XP one creature pays.
+     every: each so many creatures the big one comes. hp, damage: how much tougher each next creature is.
+     bigHP: health of the big one compared to the road. heal: part of your health you get back after each creature. */
   const endless = { extra: 0.25, small: 0.1, big: 0.25, wisp: 0.35, every: 4, hp: 0.1, damage: 0.05, bigHP: 0.7, heal: 0.25 };
 
   /* The story, one page at a time. {name}, {origin} and {child} (son or daughter) are filled in.
@@ -256,22 +313,28 @@
     { title: 'The Unknown', scene: [3, 8], stone: 'x + 4 = 7',
       text: 'Then something woke up in the Tower of Sums, at the far end of the kingdom. Nobody has seen it up close, so people call it the Unknown. In one night it stole a number from every stone and left an x in its place. By morning the roads had fallen apart.' },
     { title: 'Factor Forest', scene: [1, 6], foe: 'troll',
-      text: 'It is worst in Factor Forest. The road lies in twelve pieces, the animals have turned strange, and something with too many heads has settled at the far end. The scholars who went in were chased out. The soldiers who went in got stuck on the math.' },
+      text: 'It is worst in Factor Forest. The road lies in pieces, the animals have turned strange, and something with too many heads has settled at the far end. The scholars who went in were chased out. The soldiers who went in got stuck on the math.' },
     { title: 'That leaves you, {name}', scene: [0, 3], hero: true, stone: 'x + 4 = 7',
       text: '{origin}' }, // from the class
   ];
 
   const rules = {
-    swiftWindow: 1 / 3, // answer within this part of the time for the Swift bonus
+    swiftWindow: 1 / 3, // solve the whole problem within this part of the time for the Swift bonus
     swiftHit: 1.5,      // damage of a Swift hit
     streakStep: 0.05, streakMax: 6, // each right answer in a row adds 5% damage, up to 6
-    rootPower: 0.8, rootTime: 45, doubleRoot: 2, weakSpell: 0.75, counter: 0.3,
-    furyMax: 6, furyStart: 3, // after a rest
+    rootTime: 45, doubleRoot: 2, weakSpell: 0.75, counter: 0.3, rage: 0.5,
+    leastTime: 30, // seconds that are always left after a mistake, to read what was wrong
+    secondTime: 0.7, pairLess: 4, // a second weapon: part of the time for its easier problem, and what the first hit loses
+    furyMax: 6, furyStart: 3, earnNormal: 2, earnSkill: 1, // power for skills, at the start of every fight and after every hit
+    baseHP: 30, perFort: 6, perPoint: 3, smaller: 0.03, wit: 0.01, luckyChance: 0.02, luckyHit: 1.5, luckyGold: 0.04,
+    flying: 5, spikes: 3, poison: 4, poisonTurns: 3, burn: 4, burnTurns: 2, burstFire: 16, dust: 0.5, chilling: 0.25, webTurns: 2, stubborn: 2, fleeAfter: 3, mirrorBack: 2,
+    healing: 0.06, heavy: 1.2, fxGold: 0.5, sureKept: 0.5,
     roadXP: 16, roadGold: 14, roadHurt: 5, findChance: 0.5,
-    levelHP: 5, levelAttack: 1,
+    levelHP: 5, levelAttack: 1, xpBase: 60, xpStep: 40,
+    fresh: 4, // so many beaten creatures, and the camps have new things
     worn: 0.1, wornMost: 4, // a guardian that beat you has this much less health when you come back, up to so many times
     readTime: 15, // seconds the clock waits while you read a problem in plain words
   };
 
-  return { spells, rage, attacks, classes, paces, endless, training, items, potions, enemies, steps, sections, story, rules };
+  return { spells, rage, attacks, stats, classes, paces, endless, items, potions, effects, enemies, places, steps, sections, story, rules };
 });
