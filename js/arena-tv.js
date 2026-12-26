@@ -79,7 +79,8 @@
     if (net.way === 'opening') return 'Opening a room for the phones...';
     if (net.way === 'lost') return `No internet right now. Looking for room <b class="code">${net.code}</b> again...`;
     if (net.way === 'failed' || net.way === 'moved') return `${net.way === 'moved' ? 'This room is open in another window now.' : 'There is no room for phones right now. You can still play on this computer.'} <button data-do="room">${net.way === 'moved' ? 'Open a new room' : 'Try again'}</button>`;
-    if (net.on) return `Join with your phone${R.on ? '' : ', on the same Wi-Fi'}: open <b class="addr">${esc(net.address)}</b> and type the code <b class="code">${net.code}</b>`;
+    // The QR code opens the phone page with the room code filled in
+    if (net.on) return `${window.TU_QR.svg(`${R.on ? location.protocol : 'http:'}//${net.address}${R.on ? '' : '/'}#${net.code}`, 'QR code for joining with a phone')}<div>Join with your phone${R.on ? '' : ', on the same Wi-Fi'}: scan this code,<br>or open <b class="addr">${esc(net.address)}</b><br>and type <b class="code">${net.code}</b></div>`;
     return 'Every right answer makes your move count. Two players fight a duel, three to six play for stars.';
   }
   const corner = () => (net.way === 'lost' ? 'No internet. Looking for the room...' : net.way === 'moved' ? 'The phones moved to another window' : net.on ? `${esc(net.address)} code ${net.code}` : '');
@@ -111,7 +112,7 @@
   function lobby() {
     const seats = Array.from({ length: H.MOST }, (_, i) => state.players[i]);
     return `<section class="lobby">${Art.scene(0, 5)}<div class="sheet"><h1>AlgeRPG Arena</h1>
-      <p class="howto">${howTo()}</p>
+      <div class="howto">${howTo()}</div>
       <div class="seats">${seats.map((p) => (p ? `<div class="seat">${Art.hero(p)}<b>${esc(p.name)}</b><span>${A.classes[p.cls].name}${p.bot ? ', computer' : ''}</span>${p.id === mine ? '' : `<button data-out="${p.id}" title="Send away">✕</button>`}</div>` : '<div class="seat empty"><span>Free seat</span></div>')).join('')}</div>
       <div class="row">${mine ? '' : '<button data-do="me">Play on this computer</button>'}<button data-do="bot" ${state.players.length >= H.MOST ? 'disabled' : ''}>Add a computer player</button><button class="main" data-do="start" ${state.players.length < 2 ? 'disabled' : ''}>${state.players.length < 2 ? 'Two players or more' : state.players.length === 2 ? 'Start the duel' : `Start with ${state.players.length}`}</button></div>
       <p class="small hint">${hint()}</p></div></section>`;

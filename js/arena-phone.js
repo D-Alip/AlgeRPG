@@ -22,8 +22,8 @@ window.TU_ArenaPhone = (function () {
     for (const k of ['theunknown.save.2', '.2.2', '.2.3', '.2.4', '.2.5', '.2.6'].map((x, i) => (i ? 'theunknown.save' + x : x))) try { const h = JSON.parse(localStorage.getItem(k)); if (h && A.classes[h.cls] && h.gear) out.push(asHero(h)); } catch { /* nothing there */ }
     return out;
   }
-  function form(root, done, title = 'Join the arena', askCode = false, first = '') {
-    let saved = journeys(); const s = Object.assign({ name: '', cls: 'barbarian', look: 'him', trinket: 'scale', level: 1, gear: { weapon: 'club' } }, saved[0] || {}); let own = saved.length ? 0 : -1, step = 0, note = first, busy = false, code = '', key = '';
+  function form(root, done, title = 'Join the arena', askCode = false, first = '', scanned = '') {
+    let saved = journeys(); const s = Object.assign({ name: '', cls: 'barbarian', look: 'him', trinket: 'scale', level: 1, gear: { weapon: 'club' } }, saved[0] || {}); let own = saved.length ? 0 : -1, step = 0, note = first, busy = false, code = scanned, key = '';
     const whyNot = { typo: 'A save code has 12 letters and numbers, like 7K2P-QX4D-MW9A.', code: 'Nobody has this save code. Check it once more.', offline: 'The saved journeys can not be reached. Is this phone on the internet?' };
     const draw = () => {
       const pick = (k, v, label, more = '') => `<button class="opt ${String(s[k]) === String(v) ? 'on' : ''}" data-k="${k}" data-v="${v}" ${more}>${label}</button>`;

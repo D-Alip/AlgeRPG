@@ -30,7 +30,7 @@ If a text editor opens instead of the browser, right-click `index.html`, choose 
 
 A first version for 2 to 6 players. The match is on the big screen, and every player holds a phone. Two players fight a duel, three to six play ten rounds for stars, and computer players can fill the seats. Everyone solves a question of their own level, then picks a move in secret. Your hero can come along with your save code.
 
-- **With phones, from anywhere:** open https://d-alip.github.io/AlgeRPG/arena.html on a computer or TV. It shows a room code. Everyone opens https://d-alip.github.io/AlgeRPG/phone on their phone and types the code. In different homes? Share the big screen in a video call.
+- **With phones, from anywhere:** open https://d-alip.github.io/AlgeRPG/arena.html on a computer or TV. It shows a QR code and a room code. Everyone scans the QR code with their phone, or opens https://d-alip.github.io/AlgeRPG/phone and types the room code. In different homes? Share the big screen in a video call.
 - **With phones, on your own Wi-Fi:** double-click **start-arena.bat** (it needs [Node.js](https://nodejs.org)). The big screen opens and shows the address and the code for the phones. The phones have to be on the same Wi-Fi as the computer.
 - **On your own:** open **arena.html** and choose **Play on this computer**, against computer players.
 

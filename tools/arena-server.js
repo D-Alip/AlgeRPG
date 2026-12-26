@@ -7,7 +7,7 @@ const http = require('http'), fs = require('fs'), path = require('path'), os = r
 const ROOT = path.join(__dirname, '..'), PORT = Number(process.env.PORT) || 8123, HERE = process.argv.includes('--only-here');
 // Only these files can be opened from outside, nothing else in this folder
 const files = { '/': 'phone.html', '/tv': 'arena.html', '/arena.css': 'arena.css', '/fonts/unknown.ttf': 'fonts/unknown.ttf' };
-for (const f of ['math', 'data', 'rules', 'online', 'pixel', 'art', 'arena', 'arena-bots', 'arena-questions', 'arena-host', 'arena-phone', 'arena-tv', 'rooms']) files[`/js/${f}.js`] = `js/${f}.js`;
+for (const f of ['math', 'data', 'rules', 'online', 'pixel', 'art', 'arena', 'arena-bots', 'arena-questions', 'arena-host', 'arena-phone', 'arena-tv', 'rooms', 'qr']) files[`/js/${f}.js`] = `js/${f}.js`;
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.ttf': 'font/ttf' };
 const letters = 'ABCDEFGHJKLMNPRSTUVWXYZ', code = Array.from(crypto.randomBytes(4), (b) => letters[b % letters.length]).join('');
 

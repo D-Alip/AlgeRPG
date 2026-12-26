@@ -25,12 +25,14 @@
   document.documentElement.style.setProperty('--wood', `url(${t.wood})`); document.documentElement.style.setProperty('--grass', `url(${t.grass})`);
   const fit = () => { const k = Math.min(innerWidth / 400, innerHeight / 700); app.style.width = `${Math.min(innerWidth / k, 460)}px`; app.style.height = `${innerHeight / k}px`; app.style.transform = `translate(${(innerWidth - Math.min(innerWidth, 460 * k)) / 2}px, 0) scale(${k})`; };
   addEventListener('resize', fit); fit();
+  // From the QR code on the big screen: phone#CODE
+  const scanned = ((/^#([a-z]{4})$/i.exec(location.hash) || [])[1] || '').toUpperCase(); addEventListener('hashchange', () => location.reload());
   if (window.TU_Rooms.on) { online(window.TU_Rooms); return; }
 
   /* ---------- on the same Wi-Fi: tools/arena-server.js ---------- */
   const post = (to, d) => fetch(to, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) });
   let line = null;
-  function start(note = '') { sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); app.onclick = null; P.form(app, async (hero, code) => { try { const r = await post('/api/join', { code, hero }), d = await r.json(); if (!d.key) return d.say || 'That did not work. Try again.'; sessionStorage.setItem(KEY, d.key); localStorage.setItem(KEY, d.key); listen(d.key); return undefined; } catch { return 'The arena does not answer. Are you on the same Wi-Fi?'; } }, 'Join the arena', true, note); }
+  function start(note = '') { sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); app.onclick = null; P.form(app, async (hero, code) => { try { const r = await post('/api/join', { code, hero }), d = await r.json(); if (!d.key) return d.say || 'That did not work. Try again.'; sessionStorage.setItem(KEY, d.key); localStorage.setItem(KEY, d.key); listen(d.key); return undefined; } catch { return 'The arena does not answer. Are you on the same Wi-Fi?'; } }, 'Join the arena', true, note, scanned); }
   function listen(key) {
     app.onclick = null; app.innerHTML = '<div class="ph"><h2>One moment...</h2></div>';
     const view = P.mount(app, (d) => { post('/api/from', { key, msg: d }).catch(() => {}); }); if (line) line.close();
@@ -55,7 +57,7 @@
     const awake = () => { if (wakes && document.visibilityState === 'visible' && navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); }; document.addEventListener('visibilitychange', awake); // or the phone goes dark while everyone watches the big screen
     function start(note = '', forget = true) {
       if (forget) { sessionStorage.removeItem(SEAT); localStorage.removeItem(SEAT); } if (room) room.close(); room = null; wakes = false; hide(); app.onclick = null;
-      P.form(app, (hero, code) => sit({ code, key: R.key() }, hero), 'Join the arena', true, note);
+      P.form(app, (hero, code) => sit({ code, key: R.key() }, hero), 'Join the arena', true, note, scanned);
     }
     // Takes a seat (with a hero), or goes back to the old one (without). Says what went wrong, or nothing
     function sit(seat, hero, soft) {
@@ -82,9 +84,9 @@
         });
       });
     }
-    // Reloaded, or the tab was closed: back to the same seat
-    const old = read(sessionStorage), other = read(localStorage);
-    if (old || other) { app.innerHTML = '<div class="ph"><h2>One moment...</h2></div>'; sit(old || other, null, !old); } else start();
+    // Reloaded, or the tab was closed: back to the same seat, unless the scanned code is for another room
+    const here = (s) => (s && (!scanned || s.code === scanned) ? s : null), old = here(read(sessionStorage)), other = here(read(localStorage));
+    if (old || other) { app.innerHTML = '<div class="ph"><h2>One moment...</h2></div>'; sit(old || other, null, !old); } else start('', !scanned);
   }
 })();
 </script>

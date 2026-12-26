@@ -73,8 +73,22 @@ async function silent() { // a line that is dead without anybody saying so
   const s = await serve({ port: 0, pages: PAGE }), code = R.code(), tv = screen(s.port, code, R.key()); await until(() => tv.ways.includes('open'), 'open'); const p = phone(s.port, code, R.key(), hero(0), false, { pace: 0.01 }); await until(() => p.v, 'joined');
   const w = Socket.all.at(-1), before = p.views; w.onmessage = () => {}; await until(() => p.ways.includes('lost') && p.views > before, 'noticed, and back in the same seat'); ok(tv.host.screen().players.length === 1, 'without a second seat'); tv.line.close(); p.line.close(); s.stop();
 }
+/* ---- the QR code: read back with a reader written the other way round ---- */
+function readQR(m) {
+  const n = m.length, v = (n - 17) / 4, mask = [0, 1, 2].reduce((a, i) => a | ((m[8][4 - i] ^ [1, 0, 1][i]) << i), 0); // the mask is in bits 10 to 12 of the format, turned over with 101
+  const flip = [(r, c) => (r + c) % 2 === 0, (r) => r % 2 === 0, (r, c) => c % 3 === 0, (r, c) => (r + c) % 3 === 0, (r, c) => ((r >> 1) + Math.floor(c / 3)) % 2 === 0, (r, c) => (r * c) % 6 === 0, (r, c) => ((r * c) % 6) < 3, (r, c) => (((r + c) % 2) + ((r * c) % 3)) % 2 === 0][mask];
+  const fixed = (r, c) => (r < 9 && c < 9) || (r < 9 && c > n - 9) || (r > n - 9 && c < 9) || r === 6 || c === 6 || (v > 1 && Math.abs(r - (n - 7)) < 3 && Math.abs(c - (n - 7)) < 3), bits = [];
+  let c = n - 1, up = true; while (c > 0) { if (c === 6) c--; for (let i = 0; i < n; i++) { const r = up ? n - 1 - i : i; for (const x of [c, c - 1]) if (!fixed(r, x)) bits.push(m[r][x] ^ (flip(r, x) ? 1 : 0)); } up = !up; c -= 2; }
+  const all = []; for (let i = 0; i + 8 <= bits.length; i += 8) all.push(parseInt(bits.slice(i, i + 8).join(''), 2)); const [room, blocks] = [[16, 1], [28, 1], [44, 1], [64, 2], [86, 2], [108, 4]][v - 1], k = room / blocks, data = []; for (let b = 0; b < blocks; b++) for (let i = 0; i < k; i++) data.push(all[i * blocks + b]);
+  const len = ((data[0] & 15) << 4) | (data[1] >> 4); return data[0] >> 4 === 4 ? String.fromCharCode(...Array.from({ length: len }, (_, i) => ((data[i + 1] & 15) << 4) | (data[i + 2] >> 4))) : '';
+}
+function qr() {
+  const Q = require('../js/qr.js'); for (const text of ['x', 'http://192.168.1.23:8123/#BCDF', 'https://d-alip.github.io/AlgeRPG/phone#DMJC', 'https://example.org/a/much/longer/way/to/the/game/phone#XWVT', 'y'.repeat(85), 'z'.repeat(106)]) for (const mask of [undefined, 0, 1, 2, 3, 4, 5, 6, 7]) ok(readQR(Q.code(text, mask)) === text, 'a QR code says ' + text);
+  ok(Q.code('x'.repeat(107)) === null && Q.svg('x'.repeat(107)) === '', 'too long: no QR code instead of a wrong one'); ok(/^<svg[^]*viewBox="0 0 41 41"/.test(Q.svg('https://d-alip.github.io/AlgeRPG/phone#DMJC')), 'with a light edge of four');
+}
+
 // Every match in a process of its own, or they would keep each other waiting
-const parts = { doors: async () => { await doors(); await guesses(); await leaving(); await reload(); await silent(); }, one: () => match(1), two: () => match(2), six: () => match(6), 'two, cut': () => match(2, true), 'four, cut': () => match(4, true), 'six, cut': () => match(6, true) };
+const parts = { doors: async () => { qr(); await doors(); await guesses(); await leaving(); await reload(); await silent(); }, one: () => match(1), two: () => match(2), six: () => match(6), 'two, cut': () => match(2, true), 'four, cut': () => match(4, true), 'six, cut': () => match(6, true) };
 (async () => {
   const t = Date.now(), part = process.argv[2];
   if (part) { const say = await parts[part](); if (say) console.log(say); console.log(`#${n}`); process.exit(); }
