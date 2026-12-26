@@ -80,7 +80,7 @@
     if (net.way === 'lost') return `No internet right now. Looking for room <b class="code">${net.code}</b> again...`;
     if (net.way === 'failed' || net.way === 'moved') return `${net.way === 'moved' ? 'This room is open in another window now.' : 'There is no room for phones right now. You can still play on this computer.'} <button data-do="room">${net.way === 'moved' ? 'Open a new room' : 'Try again'}</button>`;
     // The QR code opens the phone page with the room code filled in
-    if (net.on) return `${window.TU_QR.svg(`${R.on ? location.protocol : 'http:'}//${net.address}${R.on ? '' : '/'}#${net.code}`, 'QR code for joining with a phone')}<div>Join with your phone${R.on ? '' : ', on the same Wi-Fi'}: scan this code,<br>or open <b class="addr">${esc(net.address)}</b><br>and type <b class="code">${net.code}</b></div>`;
+    if (net.on) return `${!window.TU_QR ? '' : window.TU_QR.svg(`${R.on ? location.protocol : 'http:'}//${net.address}${R.on ? '' : '/'}#${net.code}`, 'QR code for joining with a phone')}<div>Join with your phone${R.on ? '' : ', on the same Wi-Fi'}: ${window.TU_QR ? 'scan this code,<br>or ' : ''}open <b class="addr">${esc(net.address)}</b><br>and type <b class="code">${net.code}</b></div>`;
     return 'Every right answer makes your move count. Two players fight a duel, three to six play for stars.';
   }
   const corner = () => (net.way === 'lost' ? 'No internet. Looking for the room...' : net.way === 'moved' ? 'The phones moved to another window' : net.on ? `${esc(net.address)} code ${net.code}` : '');

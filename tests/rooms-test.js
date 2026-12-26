@@ -88,7 +88,7 @@ function qr() {
 }
 
 // Every match in a process of its own, or they would keep each other waiting
-const parts = { doors: async () => { qr(); await doors(); await guesses(); await leaving(); await reload(); await silent(); }, one: () => match(1), two: () => match(2), six: () => match(6), 'two, cut': () => match(2, true), 'four, cut': () => match(4, true), 'six, cut': () => match(6, true) };
+const parts = { doors: async () => { ok(!require('../tools/stamp.js').old().length, 'the pages ask for the newest files (if not: node tools/stamp.js)'); qr(); await doors(); await guesses(); await leaving(); await reload(); await silent(); }, one: () => match(1), two: () => match(2), six: () => match(6), 'two, cut': () => match(2, true), 'four, cut': () => match(4, true), 'six, cut': () => match(6, true) };
 (async () => {
   const t = Date.now(), part = process.argv[2];
   if (part) { const say = await parts[part](); if (say) console.log(say); console.log(`#${n}`); process.exit(); }

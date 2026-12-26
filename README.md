@@ -55,6 +55,8 @@ node tests/arena-test.js
 node tests/rooms-test.js
 ```
 
+Browsers keep files for a while. So that they never mix old and new ones, `arena.html` and `phone.html` ask for every file with a version. After changing a file, run `node tools/stamp.js` to renew the versions.
+
 Online rooms for the arena are a small service at Cloudflare, in `rooms/`. It only passes messages between the big screen and the phones, and keeps nothing of a match. For a service of your own: put the address of your pages into `rooms/wrangler.jsonc`, run `npx wrangler login` and `npx wrangler deploy` in that folder, and put the address you get, with `wss://` in front, into `js/rooms.js`. Without an address there, phones only work on the same Wi-Fi.
 
 Online saving is a small script inside a Google Sheet, in `online/`. For a sheet of your own: put both files into the sheet's script editor, run `setup` once, deploy it as a web app that anyone can use, and put its address into `js/online.js`.
