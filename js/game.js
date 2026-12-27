@@ -88,10 +88,11 @@
 
   /* ---------- sound: short tones, nothing to load ---------- */
   let audio = null;
+  const speaker = () => (audio = audio || new (window.AudioContext || window.webkitAudioContext)());
   function tone(notes, type = 'triangle', loud = 0.09) {
     if (!prefs.sound) return;
     try {
-      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      speaker();
       let t = audio.currentTime;
       for (const [freq, len] of notes) {
         const osc = audio.createOscillator(), vol = audio.createGain();
@@ -111,6 +112,30 @@
     roar: () => tone([[110, 0.12], [147, 0.14], [98, 0.34]], 'sawtooth', 0.07), smash: () => tone([[165, 0.07], [110, 0.12], [65, 0.34]], 'square', 0.06), crack: () => tone([[300, 0.04], [210, 0.08]], 'square', 0.03),
   };
 
+  /* ---------- music: every place has its tune, slower in camp and with drums in a fight; the guardians have their own (js/music.js) ---------- */
+  const music = TU_Music.player(() => { try { return speaker(); } catch { return null; } });
+  // Someone who had turned the sounds off before there was music gets none until they ask for it
+  const musicOn = () => (prefs.music === undefined ? prefs.sound : prefs.music);
+  const musicWord = () => `Music: ${musicOn() ? 'on' : 'off'}`;
+  function switchMusic() { prefs.music = !musicOn(); store.set(PREFS, prefs); music.turn(prefs.music); }
+  function tuneNow() {
+    if (!hero || mode === 'title' || mode === 'story') return 'camp0';
+    const camp = 'camp' + hero.camp, road = 'road' + (E ? E.section : R.sectionOf(hero.way));
+    if (mode === 'camp') return camp;
+    if (mode !== 'fight' || !B) return road;
+    if (B.closed) return !E && hero.atCamp ? camp : road;
+    return TU_Music.TUNES[B.foe.id] ? B.foe.id : 'fight' + B.section;
+  }
+  let calmTill = 0;
+  let playTune = (now) => {
+    // while a problem is open the music steps back, and a moment longer, so that it doesn't jump between two of them
+    if ((mode === 'fight' || mode === 'road') && (['choose', 'answer', 'rage'].includes(phase) || (T && phase !== 'dodge' && unread()))) calmTill = now + 900;
+    music.set({ calm: now < calmTill, heads: B && B.foe.heads ? (B.show ? B.show.heads : B.heads) : 9 });
+    music.play(tuneNow());
+  };
+  music.turn(musicOn());
+  for (const what of ['pointerup', 'keydown']) document.addEventListener(what, () => music.wake(), true);
+
   /* ---------- clocks: they stand still behind a dialog and in a hidden tab ---------- */
   const clocks = [];
   function Clock(paint) {
@@ -128,7 +153,7 @@
   requestAnimationFrame(function tick(now) {
     const dt = Math.min(250, Math.max(0, now - last)) / 1000;
     last = now;
-    paintPlain();
+    paintPlain(); try { playTune(now); } catch { playTune = () => {}; } // the game goes on without music
     if (!document.hidden && !document.querySelector('dialog[open]')) {
       const reading = waits();
       if (reading) T.read += dt;
@@ -331,7 +356,7 @@
   function showTitle() {
     run++; mode = 'title'; clock.stop(); quickClock.stop();
     const now = lastPlayed(), old = now && now.h, count = journeys().filter((j) => j.h).length;
-    app.innerHTML = `<main class="title">${A.scene(0, 3)}${fullButton('corner')}
+    app.innerHTML = `<main class="title">${A.scene(0, 3)}${fullButton('corner')}<button type="button" class="full corner left" data-do="music">${musicWord()}</button>
       <div class="title-text"><h1>AlgeRPG</h1><p class="sub">Factor Forest</p>
         <p>Something stole the numbers that held the kingdom's roads together. Every problem you solve brings one piece back, and you move one step forward.</p>
         <div class="row">${old ? `<button class="main" data-do="continue">Continue: ${nameOf(old)}, level ${old.level}</button>` : ''}<button class="${old ? '' : 'main'}" data-do="new">${count ? 'New journey' : 'Start the journey'}</button>${count ? `<button data-do="journeys">Your journeys: ${count} of ${SLOTS}</button>` : net.ready ? '<button data-do="join">I have a save code</button>' : ''}</div>
@@ -385,7 +410,7 @@
     }
     const worn = R.settlePending(hero); if (worn) save(); // the page was closed in the middle of a fight
     stoodAt = placeOf();
-    if (worn && (worn.broke.length || worn.weak.length)) await ask(`<h2>Your last fight was cut short</h2><p>You are back on the road, with the wounds you had. The wear on your gear counts too.</p>${wornHTML(worn)}<div class="row"><button class="main" data-pick="ok" autofocus>Go on</button></div>`);
+    if (worn && (worn.broke.length || worn.weak.length)) await ask(`<h2>Your last fight was cut short</h2><p>You are back on the road, with the wounds you had. The wear on your gear counts too.</p>${gearHTML(worn)}<div class="row"><button class="main" data-pick="ok" autofocus>Go on</button></div>`, { cls: 'fightend' });
     if (hero.free) await levelUps(0);
     if (hero.seen.story) showMap(); else showStory(firstSteps);
   }
@@ -883,8 +908,17 @@
       <div class="row"><button class="main" data-pick="yes" autofocus>Wear ${it.name}</button><button data-pick="no">Not now</button></div>`, { cls: 'wide' });
     if (pick === 'yes') R.equip(hero, id);
   }
-  // What a fight did to the gear
-  const wornHTML = ({ broke, weak }) => (broke.length || weak.length ? `<ul class="gains wear">${broke.map((id) => `<li><b>${I.byId[id].name}</b> is broken. A smith can still save it, for twice the usual price.</li>`).join('')}${weak.map((id) => `<li><b>${I.byId[id].name}</b> is down to half. Its numbers count only three quarters until it is repaired.</li>`).join('')}</ul>` : '');
+  // After a fight: everything you wore, what the fight took from it, and what is left
+  function gearHTML({ gear }) {
+    if (!gear || !gear.length) return '';
+    const broke = gear.some((g) => !g.now), weak = gear.some((g) => g.now && g.now / g.most < 0.5);
+    return `<div class="report"><h3>Your gear</h3><ul>${gear.map((g) => { const it = I.byId[g.id], lost = g.was - g.now, bar = (n) => `${(n / g.most) * 100}%`;
+      return `<li class="life ${g.now / g.most < 0.5 ? 'low' : ''}">${A.gearIcon(hero, g.id)}<div><b class="r${it.rarity}">${it.name}</b><p><i><i class="was" style="width:${bar(g.was)}"></i><i style="width:${bar(g.now)}"></i></i><span class="lost">${lost ? `−${lost}` : 'no wear'}</span> ${g.now ? `${g.now} of ${g.most} ${unit(it, g.most)} left` : 'broken'}</p></div></li>`; }).join('')}</ul>
+      ${broke ? '<p class="risk"><b>Broken:</b> you no longer wear it. A smith can still save it, for twice the usual price.</p>' : ''}${weak ? '<p class="risk"><b>Less than half left:</b> its numbers count only three quarters until it is repaired.</p>' : ''}</div>`;
+  }
+  // Next to a lot of other text it gets a page of its own on a small screen, so that nothing has to shrink
+  const cramped = () => innerWidth <= 720 || innerHeight <= 600;
+  const gearPage = (end, head = '') => ask(`${head}${gearHTML(end)}<div class="row"><button class="main" data-pick="ok" autofocus>Go on</button></div>`, { cls: 'fightend' });
   const risky = { main: 12, off: 12, chest: 8, head: 8, feet: 3, charm: 2 };
   // Said before a fight: what may break in it
   function riskHTML() {
@@ -1710,13 +1744,14 @@
     save(); paintHud();
     const place = D.sections[section].name, more = [p.back && `${p.back} of it was yours`, p.carried && `${p.carried} it still carried`].filter(Boolean);
     const gains = [pay.xp && `+${pay.xp} XP`, gold && `+${gold} gold${more.length ? ` (${more.join(', ')})` : ''}`, fled && 'It took its gold with it', end.back && `+${end.back} health: ${helped ? 'half' : 'a third'} of what this fight cost you comes back`, free && 'Good training. Nothing lost, and nothing earned'].filter(Boolean);
-    const head = `<h2>${foe.name} ${fled ? 'ran off' : foe.boss ? 'sinks into the black water' : kind === 'hunt' ? 'goes out' : 'is beaten'}</h2><ul class="gains">${gains.map((g) => `<li>${g}</li>`).join('')}</ul>${wornHTML(end)}
+    const head = `<h2>${foe.name} ${fled ? 'ran off' : foe.boss ? 'sinks into the black water' : kind === 'hunt' ? 'goes out' : 'is beaten'}</h2><ul class="gains">${gains.map((g) => `<li>${g}</li>`).join('')}</ul>
       ${pay.last ? `<div class="lesson used"><b>That was the last XP in ${place}</b><p>Hunts and endless mode here have given all they had, a quarter on top of what the road gives. From now on you are a <b>Tireless trainer</b> in them: you lose no health and nothing wears out, but there is no gold either.</p></div>` : ''}`;
     if (pay.last) sounds.alarm();
-    if (kind === 'endless') { await nextInRun(head, pay, gold, ups, free); return; }
-    if (!found.length) await ask(`${head}${fire}<div class="row"><button class="main" data-pick="ok" autofocus>${kind === 'hunt' ? 'Back to camp' : kind ? 'Go on' : 'Step forward'}</button></div>`);
+    if (kind === 'endless') { await nextInRun(head, end, pay, gold, ups, free); return; }
+    const alone = found.length && end.gear && cramped(); if (alone) { await gearPage(end, head); if (t !== run) return; }
+    if (!found.length) await ask(`${head}${gearHTML(end)}${fire}<div class="row"><button class="main" data-pick="ok" autofocus>${kind === 'hunt' ? 'Back to camp' : kind ? 'Go on' : 'Step forward'}</button></div>`, { cls: 'fightend' });
     else {
-      const pick = await ask(`${head}<p>Take one thing it was guarding:</p><div class="cards three">${found.map((f, i) => {
+      const pick = await ask(`${alone ? `<h2>${foe.name} was guarding something</h2><p>Take one thing:</p>` : `${head}${gearHTML(end)}<p>Take one thing it was guarding:</p>`}<div class="cards three">${found.map((f, i) => {
         const it = f.item ? I.byId[f.item] : D.potions[f.potion];
         return `<button class="card loot gearcard" data-pick="${i}">${f.item ? A.gearIcon(hero, f.item) : A.icon(f.potion)}<h3 class="${f.item ? `r${it.rarity}` : ''}">${f.count > 1 ? `${f.count} × ` : ''}${it.name}</h3><p>${f.item ? gearLine(it) : it.line}</p>${f.item ? lifeLine(f.item, f.share) + nowLine(f.item) : '<p class="then">Potion</p>'}</button>`;
       }).join('')}</div>`, { cls: 'wide' });
@@ -1745,13 +1780,13 @@
     startFight('endless');
   }
   // free: nothing was at stake, so it doesn't count for the best run
-  async function nextInRun(head, pay, gold, ups, free) {
+  async function nextInRun(head, end, pay, gold, ups, free) {
     const t = run, book = hero.extra[E.section];
     E.beaten++; E.xp += pay.xp; E.gold += gold; if (!free) { E.counted = E.beaten; book.best = Math.max(book.best, E.beaten); }
     E.next = R.meet(E.section, hero);
     save(); paintHud();
     const note = `<p>${E.beaten} beaten in this run${free ? '. Training runs don\'t count for your best' : E.beaten > E.best ? `, ${E.best ? 'your best so far' : 'and counting'}` : `. Your best is ${E.best}`}.</p>`;
-    if (ups || hero.free) { await ask(`${head}<div class="row"><button class="main" data-pick="ok" autofocus>Go on</button></div>`); await levelUps(ups); head = ''; }
+    if (ups || hero.free || (end.gear && cramped())) { await gearPage(end, head); await levelUps(ups); head = ''; } else head += gearHTML(end);
     for (;;) {
       if (t !== run) return;
       const next = R.endlessFoe(E.section, E.beaten, hero, E.next), used = R.extraLeft(hero, E.section).none, B2 = F.begin(Object.assign({}, hero), next, { kind: 'endless', used });
@@ -1785,10 +1820,11 @@
     const end = B ? F.close(B, 'lost') : { broke: [], weak: [] };
     if (guard) { hero.worn = hero.worn || {}; hero.worn[guard.id] = (hero.worn[guard.id] || 0) + 1; }
     const cost = R.carried(hero, back ? R.sectionOf(B.at) : undefined); hero.guest = null; if (B) B.show = null; save(); paintHud();
-    const camp = D.sections[hero.camp].camp, bed = `<p>You are rested, and the bed cost ${cost} gold.${hero.gold < 0 ? ` You owe ${-hero.gold} gold now. Until it is paid you can still get beds and repairs, but nothing else.` : ''}</p>`;
-    if (E) await ask(`<h2>Your run ends here</h2><p>You beat ${E.beaten} ${E.beaten === 1 ? 'creature' : 'creatures'} in ${D.sections[E.section].name}${(E.counted || 0) > E.best ? ', and that is your best run there' : E.best ? `. Your best there is ${E.best}` : ''}.</p>${E.xp || E.gold ? `<ul class="gains"><li>+${E.xp} XP and +${E.gold} gold in all, and you keep it</li></ul>` : ''}<p>Someone carried you to ${camp}. Your journey stands where it was.</p>${bed}${wornHTML(end)}<div class="row"><button class="main" data-pick="ok" autofocus>Get up</button></div>`);
-    else await ask(`<h2>You wake up in a bed</h2><p>Someone carried you back to ${camp}. You keep your gear, your XP and every step of road you restored.</p>${bed}${wornHTML(end)}${guard ? `<p>${guard.name} is worn out as well. Next time it starts with ${R.guardian(guard.id, hero).worn}% less health.</p>` : ''}
-      <p>There are ${hero.camp === R.sectionOf(hero.way) ? 'wisps to hunt and creatures to fight' : 'creatures to fight in endless mode'} if you want to grow stronger first. And the Monsterpedia keeps what you have seen of this one.</p><div class="row"><button class="main" data-pick="ok" autofocus>Get up</button></div>`);
+    const apart = cramped(), camp = D.sections[hero.camp].camp, bed = `<p>You are rested, and the bed cost ${cost} gold.${hero.gold < 0 ? ` You owe ${-hero.gold} gold now. Until it is paid you can still get beds and repairs, but nothing else.` : ''}</p>`;
+    if (E) await ask(`<h2>Your run ends here</h2><p>You beat ${E.beaten} ${E.beaten === 1 ? 'creature' : 'creatures'} in ${D.sections[E.section].name}${(E.counted || 0) > E.best ? ', and that is your best run there' : E.best ? `. Your best there is ${E.best}` : ''}.</p>${E.xp || E.gold ? `<ul class="gains"><li>+${E.xp} XP and +${E.gold} gold in all, and you keep it</li></ul>` : ''}<p>Someone carried you to ${camp}. Your journey stands where it was.</p>${bed}${apart ? '' : gearHTML(end)}<div class="row"><button class="main" data-pick="ok" autofocus>Get up</button></div>`, { cls: 'fightend' });
+    else await ask(`<h2>You wake up in a bed</h2><p>Someone carried you back to ${camp}. You keep your gear, your XP and every step of road you restored.</p>${bed}${apart ? '' : gearHTML(end)}${guard ? `<p>${guard.name} is worn out as well. Next time it starts with ${R.guardian(guard.id, hero).worn}% less health.</p>` : ''}
+      <p>There are ${hero.camp === R.sectionOf(hero.way) ? 'wisps to hunt and creatures to fight' : 'creatures to fight in endless mode'} if you want to grow stronger first. And the Monsterpedia keeps what you have seen of this one.</p><div class="row"><button class="main" data-pick="ok" autofocus>Get up</button></div>`, { cls: 'fightend' });
+    if (apart && end.gear && t === run) await gearPage(end, '<h2>After the fight</h2>');
     if (t === run) showCamp();
   }
   function ending() {
@@ -1811,11 +1847,12 @@
     const busy = mode === 'fight' || mode === 'road';
     for (;;) {
       const pick = await ask(`<h2>${busy ? 'Paused' : 'Menu'}</h2><div class="stack"><button class="main" data-pick="close" autofocus>${busy ? 'Go on' : 'Close'}</button>
-        ${busy ? '<button data-pick="book">Skills and math moves</button><button data-pick="beasts">Monsterpedia</button>' : '<button data-pick="log">Log of your fights</button><button data-pick="story">Read the story again</button>'}<button data-pick="rules">How it works</button>${canFull ? `<button data-pick="full">${fullWord()}</button>` : ''}<button data-pick="sound">Sound: ${prefs.sound ? 'on' : 'off'}</button><button data-pick="pace">Pace: ${R.pace(hero).name}</button>
+        ${busy ? '<button data-pick="book">Skills and math moves</button><button data-pick="beasts">Monsterpedia</button>' : '<button data-pick="log">Log of your fights</button><button data-pick="story">Read the story again</button>'}<button data-pick="rules">How it works</button>${canFull ? `<button data-pick="full">${fullWord()}</button>` : ''}<div class="side"><button data-pick="sound">Sounds: ${prefs.sound ? 'on' : 'off'}</button><button data-pick="music">${musicWord()}</button></div><button data-pick="pace">Pace: ${R.pace(hero).name}</button>
         ${busy ? `<button data-pick="leave">${E ? 'End this run' : B && B.kind ? 'Leave the hunt' : 'Leave, and start this step over later'}</button>` : ''}<button data-pick="title">Save and go to the title</button></div>${busy ? '<p class="small">A new pace counts from the next problem.</p>' : ''}${net.on ? `<p class="small" data-online>${onlineText()}</p>` : ''}`, { cls: 'veil', cancel: true });
       if (pick === 'book') await showBook();
       else if (pick === 'beasts') await showBeasts(); else if (pick === 'rules') await showRules(); else if (pick === 'log') await showLog();
       else if (pick === 'sound') { prefs.sound = !prefs.sound; store.set(PREFS, prefs); sounds.gold(); }
+      else if (pick === 'music') switchMusic();
       else if (pick === 'full') { await goFull(); }
       else if (pick === 'pace') { const all = Object.keys(D.paces); hero.pace = all[(all.indexOf(hero.pace) + 1) % all.length]; save(); if (mode === 'camp') paintCamp(); }
       else {
@@ -1836,7 +1873,7 @@
     new: () => newJourney(), journeys: () => showJourneys(),
     continue(b) { const last = lastPlayed(); if (last) openJourney(last.n, b); else showTitle(); },
     join: joinOnline, online: showOnline,
-    what: pinPlain,
+    what: pinPlain, music(b) { switchMusic(); b.textContent = musicWord(); },
     full: () => goFull(),
   };
   app.addEventListener('pointerover', (e) => {
@@ -1895,7 +1932,7 @@
   document.documentElement.style.setProperty('--wood', `url(${tiles.wood})`);
   document.documentElement.style.setProperty('--grass', `url(${tiles.grass})`);
 
-  window.TU_Game = { get hero() { return hero; }, get fight() { return B; }, get problem() { return T; }, get phase() { return phase; }, get mode() { return mode; }, clock, quickClock, net, showTitle, showMap, showCamp, showGuest, showBeasts, startFight, helpNow: callHelp, fit, save, repaint() { paintPals(); paintPlate(); paintHud(); paintTurn(); paintPots(); } };
+  window.TU_Game = { music, get hero() { return hero; }, get fight() { return B; }, get problem() { return T; }, get phase() { return phase; }, get mode() { return mode; }, clock, quickClock, net, showTitle, showMap, showCamp, showGuest, showBeasts, startFight, helpNow: callHelp, fit, save, repaint() { paintPals(); paintPlate(); paintHud(); paintTurn(); paintPots(); } };
   showTitle();
   if (net.on) net.sync();
 })();

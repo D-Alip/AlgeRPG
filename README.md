@@ -43,22 +43,24 @@ A first version for 2 to 6 players. The match is on the big screen, and every pl
 - Wounds stay until you pay for a bed in a camp, and creatures may return when you walk back
 - You find out what a creature can do by fighting it. The Monsterpedia keeps what you have seen
 - Five classes: Barbarian, Magician, Ranger, Thief and Tinkerer, each with five skills and its own help for problems that are too hard
-- 346 things to wear and wield, from common to ancient: two-handed weapons, a second weapon for a second hit, shields, staffs, wands, robes and charms. Gear wears out, and a smith repairs it. Camps sell something different every time, and now and then you meet somebody on the road
+- 346 things to wear and wield, from common to ancient: two-handed weapons, a second weapon for a second hit, shields, staffs, wands, robes and charms. Gear wears out, and a smith repairs it: after every fight you see what each thing lost and what is left. Camps sell something different every time, and now and then you meet somebody on the road
 - Five stats to grow: Might, Fortitude, Nimbleness, Wits and Luck
 - Three paces: Standard, Relaxed, and Leisure Run without any timer
 - Endless mode for every place you have reached
 - Hover over a problem, or press `?`, to read it in plain words
+- Music for every place: a tune on the road, slower in its camp and with drums in a fight, and one of its own for each guardian. It steps back while you solve a problem, and has its own switch
 - Six save slots
 
 The game saves by itself after every step, always in the browser you play in, and online too if you chose that.
 
 ## For the curious
 
-Plain HTML, CSS and JavaScript, with no libraries. The pictures and the font are drawn by the code in the `js/art` files and `tools/make-font.js`. With [Node.js](https://nodejs.org) you can run the tests:
+Plain HTML, CSS and JavaScript, with no libraries. The pictures and the font are drawn by the code in the `js/art` files and `tools/make-font.js`, and the music is written down as notes in `js/music.js`. With [Node.js](https://nodejs.org) you can run the tests:
 
 ```
 node tests/test.js
 node tests/rules-test.js
+node tests/music-test.js
 node tests/arena-test.js
 node tests/rooms-test.js
 ```

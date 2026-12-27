@@ -76,12 +76,13 @@
   /* After a fight: worn is { id: how much }. What reaches 0 breaks and comes off. Returns what broke, and what just got weak */
   function wearDown(hero, worn) {
     const out = { broke: [], weak: [] }, map = new Map(things(hero));
+    out.gear = ['main', 'off', 'chest', 'head', 'feet', 'charm'].map((slot) => hero.wear[slot]).filter((id) => id && map.has(id)).map((id) => ({ id, was: map.get(id).now, now: map.get(id).now, most: map.get(id).most })); // for the report: what was worn
     for (const [id, n] of Object.entries(worn)) {
       const t = map.get(id); if (!t || !(n > 0) || t.now <= 0) continue;
       const now = Math.max(0, t.now - n); if (!now) out.broke.push(id); else if (now / t.most < 0.5 && t.now / t.most >= 0.5) out.weak.push(id);
       map.set(id, { most: t.most, now });
     }
-    putThings(hero, map);
+    putThings(hero, map); for (const g of out.gear) g.now = map.get(g.id).now;
     for (const id of out.broke) { hero.tally.broken++; const slot = I.byId[id].slot; if (hero.wear[slot] === id) hero.wear[slot] = null; }
     hero.hp = Math.min(hero.hp, stats(hero).hp);
     return out;

@@ -38,7 +38,7 @@ button.main:hover:not(:disabled) { background: #568a4a; }
 button:disabled { color: #8d6c5e; background: #e4cda4; cursor: default; box-shadow: var(--frame); opacity: .72; }
 :focus-visible { outline: var(--p) solid var(--gold); outline-offset: var(--p); }
 .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.stack { display: grid; gap: 8px; }
+.stack { display: grid; gap: 8px; } .stack .side { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
 /* the beam at the top */
 #app { position: fixed; left: 0; top: 0; width: 100%; height: 100%; transform-origin: 0 0; overflow: hidden; display: flex; flex-direction: column; } /* sized in game.js, so that everything fits */
@@ -299,3 +299,11 @@ button.card:hover:not(:disabled) { background: var(--cream); }
   .guest .figure { display: none; } .guest { grid-template-columns: minmax(0, 1fr); } .offers, .offers.four { grid-template-columns: 1fr 1fr; gap: 8px; } .offers .card { padding: 6px 8px; gap: 2px; } .offers .card .icon { --s: 2; } .offers .card button { min-height: 40px; padding: 6px 12px; margin-top: 2px; } .offers .card h3 { font-size: 18px; } .tells { padding: 8px 10px; } .tells .row { gap: 4px; } .tells .row button { padding: 4px 8px; min-height: 40px; } .tells .row button span { display: none; }
   .thing p.life, .gearcard .life { font-size: 14px; } .rules li { font-size: 16px; line-height: 1.2; }
 }
+
+/* the gear after a fight */
+.sheet.fightend { width: min(46rem, var(--room)); } .full.corner.left { right: auto; left: 12px; font-size: 18px; }
+.report { display: grid; gap: 8px; border-top: 2px solid var(--edge); padding-top: 10px; } .report ul { list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 20px; }
+.report li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; } .report b { font-size: 18px; line-height: 1.1; } .report li p { font: 16px/1.2 var(--pixel); color: var(--soft); } .report .risk { font-size: 16px; line-height: 1.2; }
+.report .life p > i { display: inline-block; position: relative; width: 58px; height: 12px; margin-right: 6px; vertical-align: -1px; background: #dcbd8c; border: 2px solid var(--ink); } .report .life p > i > i { position: absolute; inset: 0 auto 0 0; background: var(--leaf-lit); } .report .life p > i > i.was { background: var(--cream); }
+.report .life.low p { color: var(--berry-deep); } .report .life.low p > i > i:not(.was) { background: var(--berry); } .report .lost { text-shadow: 1px 0 0 currentColor; margin-right: 4px; }
+@media (max-width: 720px) { .report ul { grid-template-columns: minmax(0, 1fr); gap: 6px; } .report li p { font-size: 15px; } .full.corner.left { left: 6px; top: 6px; } }
