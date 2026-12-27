@@ -2,11 +2,11 @@
    The same screen sits next to the big one when you play on the computer itself. */
 window.TU_ArenaPhone = (function () {
   'use strict';
-  const A = window.TU_Arena, Q = window.TU_ArenaQuestions, Art = window.TU_Art, D = window.TU_Data;
+  const A = window.TU_Arena, Q = window.TU_ArenaQuestions, Art = window.TU_Art, D = window.TU_Data, G = window.TU_ArenaGuide, pages = G.pages();
   const esc = (s) => String(s).replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
   const stars = (n) => (n > 5 ? `${n} ★` : '★'.repeat(n)); // many stars would not fit next to a name
   const lines = {
-    hit: (c) => `${A.classes[c].hit} damage${A.classes[c].magic ? ' of magic, 5 gets through a shield' : ''}`,
+    hit: (c) => `${A.classes[c].hit} damage${A.classes[c].magic ? ' of magic, from far away' : ''}`,
     protect: () => 'Stops Hits. A block gives 2 focus',
     observe: () => 'Stops Outsmarts, and finds a hidden Thief',
   };
@@ -59,7 +59,7 @@ window.TU_ArenaPhone = (function () {
 
   /* ---------- the match ---------- */
   function mount(root, send) {
-    let v = null, got = 0, turn = -1, typed = ['', ''], gap = 0, picks = [], move = null, seen = false, sent = false, tip = '';
+    let v = null, got = 0, turn = -1, typed = ['', ''], gap = 0, picks = [], move = null, seen = false, sent = false, tip = '', page = -1;
     const me = () => v.players.find((p) => p.id === v.you), other = (i) => v.players.find((p) => p.i === i);
     // Two brackets don't fit next to the rest: they get their own line
     const eq = (parts, fill) => { const h = parts.map((p) => (typeof p === 'number' ? fill(p) : p)).join(''); return h.includes(')(') ? h.replace(' = ', '<br>= ') : h; };
@@ -95,19 +95,21 @@ window.TU_ArenaPhone = (function () {
     const label = (k) => (k === 'outsmart' ? `${A.tricks[v.trick].name}` : k === 'special' ? A.classes[me().cls].special.name : names[k]);
     const waiting = () => { const w = v.players.filter((p) => ['solving', 'choosing', 'reading'].includes(p.state)).map((p) => esc(p.name)); return w.length ? `Waiting for ${w.join(', ')}` : 'Here we go'; };
 
+    const guide = () => `${G.html(pages[page])}<div class="heroes"><button data-page="${page ? page - 1 : -1}">Back</button><span class="count">${page + 1} of ${pages.length}</span>${page < pages.length - 1 ? `<button class="main" data-page="${page + 1}">Next</button>` : '<button class="main" data-page="-1">Got it!</button>'}</div>`, how = '<button data-page="0">How to play</button>';
     function draw() {
-      if (!v) return; const p = me(); let body;
+      if (!v) return; const p = me(); let body; if (page >= 0 && (v.away || !['lobby', 'wait'].includes(v.phase))) page = -1;
       if (v.away && v.phase !== 'end') body = '<h2>You were away</h2><p>The computer is playing for you until you are back.</p><button class="main big" data-home="1">I am back</button>';
-      else if (v.phase === 'lobby') body = `<h2>You're in!</h2><p>Your trinket:</p><div class="list">${Object.entries(Q.trinkets).map(([k, t]) => `<button class="opt ${p.trinket === k ? 'on' : ''}" data-change="${k}"><b>${t.name}</b><span>${t.line}</span></button>`).join('')}</div><p class="small">The match starts on the big screen.</p>`;
+      else if (page >= 0) body = guide();
+      else if (v.phase === 'lobby') body = `<h2>You're in!</h2><p>Your trinket:</p><div class="list">${Object.entries(Q.trinkets).map(([k, t]) => `<button class="opt ${p.trinket === k ? 'on' : ''}" data-change="${k}"><b>${t.name}</b><span>${t.line}</span></button>`).join('')}</div>${how}<p class="small">The match starts on the big screen.</p>`;
       else if (v.q) body = ask();
       else if (v.phase === 'solve' && v.result && !seen && v.options) body = answer();
       else if (v.phase === 'solve' && v.options) body = moves();
       else if (v.phase === 'solve') { const t = v.picked && v.picked.to >= 0 ? other(v.picked.to) : null; body = `<h2>${v.picked ? `${label(v.picked.move)}${t ? ` at ${esc(t.name)}` : ''}` : ''}</h2><p>${waiting()}</p>`; }
       else if (v.phase === 'show') body = '<h2>Look at the big screen!</h2>';
-      else if (v.phase === 'wait') body = p.state === 'ready' ? `<h2>Ready</h2><p>${waiting()}</p>` : `<h2>Round ${v.round} is over</h2><p>Take your time. Everything that happened is on the big screen.</p><button class="main big" data-ready="1" ${sent ? 'disabled' : ''}>${sent ? 'One moment...' : v.over ? (v.tie ? 'It is a tie: to the last question' : 'See who won') : 'Ready for the next round'}</button>`;
+      else if (v.phase === 'wait') body = p.state === 'ready' ? `<h2>Ready</h2><p>${waiting()}</p>` : `<h2>Round ${v.round} is over</h2><p>Take your time. Everything that happened is on the big screen.</p><button class="main big" data-ready="1" ${sent ? 'disabled' : ''}>${sent ? 'One moment...' : v.over ? (v.tie ? 'It is a tie: to the last question' : 'See who won') : 'Ready for the next round'}</button>${v.over ? '' : how}`;
       else if (v.phase === 'last') body = v.result ? answer() : '<h2>Last question</h2><p>The others are still equal. Look at the big screen.</p>';
       else if (v.phase === 'end') body = `<h2>${v.winners.includes(v.you) ? 'You win!' : `${esc(v.players.find((x) => x.id === v.winners[0]).name)} wins`}</h2><p>${v.group ? `You have ${p.stars} star${p.stars === 1 ? '' : 's'}.` : ''}</p>${v.why ? `<p>${esc(v.why)}</p>` : ''}<p class="small">A new match starts on the big screen.</p>`;
-      root.innerHTML = `<div class="ph ${v.phase}">${v.phase === 'lobby' ? '' : top()}<div class="body">${body}</div></div>`;
+      root.innerHTML = `<div class="ph ${v.phase} ${page >= 0 ? 'guide' : ''}">${v.phase === 'lobby' || page >= 0 ? '' : top()}<div class="body">${body}</div></div>`;
       // Too much for a small phone? Then everything gets a little smaller, so nothing has to scroll
       const b = root.querySelector('.body'); for (let z = 0.96; z > 0.6 && b.scrollHeight > b.clientHeight + 1; z -= 0.04) b.style.zoom = z;
       tick();
@@ -128,7 +130,8 @@ window.TU_ArenaPhone = (function () {
     }
     root.onclick = (e) => {
       const b = e.target.closest('button, .gap'); if (!b || !v) return; const d = b.dataset;
-      if (d.key) key(d.key);
+      if (d.page) { page = +d.page; draw(); }
+      else if (d.key) key(d.key);
       else if (d.gap && v.q) { gap = +d.gap; draw(); }
       else if (d.tip) { const l = me().signs[+d.tip][1]; tip = tip === l ? '' : l; draw(); }
       else if (d.trinket) { typed = ['', '']; gap = 0; picks = []; out({ do: 'trinket', on: !v.trinketOn }); }

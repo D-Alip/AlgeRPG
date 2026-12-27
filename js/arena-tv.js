@@ -2,34 +2,13 @@
    On the web, phones join an online room with a code. From the arena server they join on the same Wi-Fi. Opened as a file, you play on this computer against computer players. */
 (function () {
   'use strict';
-  const A = window.TU_Arena, H = window.TU_ArenaHost, P = window.TU_ArenaPhone, R = window.TU_Rooms, Art = window.TU_Art, { Px, ramps: C } = window.TU_Pixel, esc = P.esc;
+  const A = window.TU_Arena, H = window.TU_ArenaHost, P = window.TU_ArenaPhone, R = window.TU_Rooms, Art = window.TU_Art, G = window.TU_ArenaGuide, { pic } = window.TU_ArenaPics, esc = P.esc;
   const app = document.getElementById('app'), phoneBox = document.createElement('aside'), stage = document.createElement('main');
   const tiles = Art.tiles(); document.documentElement.style.setProperty('--wood', `url(${tiles.wood})`); document.documentElement.style.setProperty('--grass', `url(${tiles.grass})`);
   phoneBox.className = 'side'; phoneBox.hidden = true; app.append(stage, phoneBox);
   const wait = (ms) => new Promise((r) => setTimeout(r, ms * pace)); let pace = 1;
 
   /* ---------- small pictures ---------- */
-  const draw = {
-    arrow: (p) => p.path([[2, 7], [18, 7]], 1.6, C.wood).poly([[17, 3], [23, 7], [17, 11]], C.steel).dots(C.red[2], 2, 5, 3, 5, 2, 9, 3, 9, 4, 6, 4, 8),
-    dragon: (p) => p.path([[1, 7], [17, 7]], 3, C.flame).poly([[16, 1], [24, 7], [16, 13]], C.flame).dots(C.red[1], 4, 3, 8, 11, 12, 3),
-    orb: (p) => p.ell(11, 7, 6, 6, C.blue).ell(10, 6, 3, 3, C.ice).dots('#ffffff', 9, 4, 8, 5),
-    frost: (p) => p.path([[4, 7], [20, 7]], 2, C.ice).path([[12, 1], [12, 13]], 2, C.ice).path([[7, 2], [17, 12]], 1.6, C.pale).path([[17, 2], [7, 12]], 1.6, C.pale),
-    ghost: (p) => p.ell(12, 7, 8, 6, C.plum).ell(10, 6, 5, 4, C.pink).dots('#ffffff', 9, 5, 14, 5),
-    earth: (p) => p.poly([[3, 13], [7, 3], [11, 9], [15, 1], [21, 13]], C.stone).path([[4, 13], [20, 13]], 2, C.moss),
-    gear: (p) => { for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; p.rect(11 + Math.cos(a) * 6 - 1, 7 + Math.sin(a) * 6 - 1, 3, 3, C.gold); } p.ell(12, 7, 5, 5, C.gold).ell(12, 7, 2, 2, C.wood); },
-    wrench: (p) => p.path([[4, 12], [17, 4]], 3, C.steel).ell(18, 3.6, 4, 3.6, C.steel).rect(18, 0, 3, 3, '#000000'),
-    mark: (p) => { p.ell(12, 7, 7, 7, C.red).ell(12, 7, 5, 5, C.bone).ell(12, 7, 2.6, 2.6, C.red); },
-    purse: (p) => p.ell(12, 9, 6, 5, C.wood).rect(9, 2, 7, 3, C.wood).rect(8, 4, 9, 1, C.gold[2]).dots(C.gold[3], 11, 8, 12, 9, 11, 10),
-    cry: (p) => p.path([[4, 4], [8, 7], [4, 10]], 2, C.red).path([[11, 2], [16, 7], [11, 12]], 2, C.flame),
-    boot: (p) => p.rect(6, 1, 6, 9, C.wood).ell(13, 10, 6, 3, C.wood).rect(6, 12, 13, 1, C.boar[0]).dots(C.moss[1], 9, 11, 15, 10, 17, 11),
-    bottle: (p) => p.rect(9, 5, 7, 8, C.green).rect(11, 1, 3, 4, C.green).rect(11, 0, 3, 1, C.wood[2]).dots('#ffffff', 10, 6, 10, 7),
-    star: (p) => p.poly([[12, 0], [14, 5], [20, 5], [15, 8], [17, 13], [12, 10], [7, 13], [9, 8], [4, 5], [10, 5]], C.flame).dots('#ffffff', 11, 5, 12, 4),
-    shield: (p) => p.poly([[4, 1], [20, 1], [19, 8], [12, 13], [5, 8]], C.steel).path([[12, 2], [12, 11]], 1.4, C.gold).path([[6, 5], [18, 5]], 1.4, C.gold),
-    broken: (p) => p.poly([[4, 1], [11, 1], [9, 5], [12, 7], [10, 12], [5, 8]], C.steel).poly([[14, 1], [20, 1], [19, 8], [13, 12], [15, 7], [12, 5]], C.steel),
-    eye: (p) => p.ell(12, 7, 10, 6, C.bone).ell(12, 7, 4.4, 4.4, C.blue).ell(12, 7, 2, 2, '#1c1430').dots('#ffffff', 11, 5),
-    trap: (p) => p.path([[2, 11], [22, 11]], 2, C.steel).poly([[3, 10], [5, 4], [7, 10]], C.steel).poly([[8, 10], [10, 3], [12, 10]], C.steel).poly([[13, 10], [15, 3], [17, 10]], C.steel).poly([[18, 10], [20, 4], [22, 10]], C.steel),
-  };
-  const kept = {}; const pic = (n) => kept[n] || (kept[n] = (() => { const p = new Px(26, 16); draw[n](p); p.d = p.d.map((c) => (c === '#000000' ? null : c)); return p.outline().url(); })());
   const trickPic = { cry: 'cry', frost: 'frost', strike: 'ghost', earth: 'earth', seer: 'frost', mark: 'mark', pocket: 'purse', wrench: 'wrench' };
   const hitPic = { ranger: 'arrow', magician: 'orb', tinkerer: 'gear' };
 
@@ -106,15 +85,25 @@
     P.form(phoneBox, async (hero) => { phoneBox.onclick = null; phone = P.mount(phoneBox, (d) => host.from(mine, d)); const id = nextId(hero); if (!id) return 'The arena is full.'; return undefined; }, 'Play on this computer');
   }
   function nextId(hero) { const seen = new Set(host.screen().players.map((p) => p.id)); const id = host.join(hero); if (!id) return null; mine = id; if (!seen.has(id)) host.tellAll(); return id; }
-  addEventListener('keydown', (e) => { if (e.target.tagName !== 'INPUT' && phone && mine) phone.press(e); });
+  addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT') return;
+    if (page >= 0 && state.phase === 'lobby') { if (e.key === 'ArrowRight') turn(page + 1); else if (e.key === 'ArrowLeft') turn(Math.max(0, page - 1)); else if (e.key === 'Escape') turn(-1); return; }
+    if (phone && mine) phone.press(e);
+  });
 
   /* ---------- the screens ---------- */
+  // How to play: page by page, only when someone clicks. The seats stay as they are, and phones can go on joining meanwhile
+  let page = -1; const pages = G.pages();
+  const turn = (to) => { page = to >= 0 && to < pages.length ? to : -1; if (state && state.phase === 'lobby') paint(); };
+  const guide = () => `<section class="lobby">${Art.scene(0, 5)}<div class="sheet guide">${G.html(pages[page])}
+      <div class="row">${page ? '<button data-page="-1">Back</button>' : '<button data-page="out">Back to the lobby</button>'}<span class="count">${page + 1} of ${pages.length}</span>${page < pages.length - 1 ? '<button class="main" data-page="1">Next</button>' : '<button class="main" data-page="out">Let\'s play!</button>'}</div>${page && page < pages.length - 1 ? '<button class="skip" data-page="out">Back to the lobby</button>' : ''}</div></section>`;
   function lobby() {
+    if (page >= 0) return guide();
     const seats = Array.from({ length: H.MOST }, (_, i) => state.players[i]);
     return `<section class="lobby">${Art.scene(0, 5)}<div class="sheet"><h1>AlgeRPG Arena</h1>
       <div class="howto">${howTo()}</div>
       <div class="seats">${seats.map((p) => (p ? `<div class="seat">${Art.hero(p)}<b>${esc(p.name)}</b><span>${A.classes[p.cls].name}${p.bot ? ', computer' : ''}</span>${p.id === mine ? '' : `<button data-out="${p.id}" title="Send away">✕</button>`}</div>` : '<div class="seat empty"><span>Free seat</span></div>')).join('')}</div>
-      <div class="row">${mine ? '' : '<button data-do="me">Play on this computer</button>'}<button data-do="bot" ${state.players.length >= H.MOST ? 'disabled' : ''}>Add a computer player</button><button class="main" data-do="start" ${state.players.length < 2 ? 'disabled' : ''}>${state.players.length < 2 ? 'Two players or more' : state.players.length === 2 ? 'Start the duel' : `Start with ${state.players.length}`}</button></div>
+      <div class="row"><button data-do="guide">How to play</button>${mine ? '' : '<button data-do="me">Play on this computer</button>'}<button data-do="bot" ${state.players.length >= H.MOST ? 'disabled' : ''}>Add a computer player</button><button class="main" data-do="start" ${state.players.length < 2 ? 'disabled' : ''}>${state.players.length < 2 ? 'Two players or more' : state.players.length === 2 ? 'Start the duel' : `Start with ${state.players.length}`}</button></div>
       <p class="small hint">${hint()}</p></div></section>`;
   }
   // Where everyone stands: half on the left, half on the right
@@ -147,6 +136,8 @@
   }
   stage.onclick = (e) => {
     const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.page) { turn(b.dataset.page === 'out' ? -1 : page + +b.dataset.page); return; }
+    if (b.dataset.do === 'guide') { turn(0); return; }
     if (b.dataset.away) { host.leave(b.dataset.away); late(); }
     else if (b.dataset.out) { const k = net.key.get(b.dataset.out); host.leave(b.dataset.out); if (k) { post({ key: k, view: { gone: true }, gone: true }); net.key.delete(b.dataset.out); net.id.delete(k); } }
     else if (b.dataset.do === 'room') { sessionStorage.removeItem(SEAT); openRoom(); }
@@ -192,7 +183,7 @@
       case 'burst': return fly('gear', a, b, 380, 720).then(land);
       case 'trap': icon(e.to, 'trap'); hurt(e.to, e.damage); return wait(350);
       case 'crowd': { const h = H.crowdHow(m, e); if (h.what !== 'rain') return fly(h.what, mid(h.from), b, 480, 900, 90).then(() => hurt(e.to, e.damage)); const t = mid(e.from), top = { x: t.x, y: t.y - 130 }; await Promise.all(h.all.map((n, k) => fly(n, { x: top.x + (k - 1) * 14, y: top.y }, { x: b.x + (k - 1) * 22, y: b.y }, 520 + k * 60, 540, 60))); hurt(e.to, e.damage); return; }
-      case 'down': el(e.to).querySelector('.body').classList.add('down'); pop(e.to, 'knocked out', 'word'); e.who.forEach((i) => { if (e.stars) { pop(i, '★'.repeat(e.stars), 'gold'); } }); return wait(700);
+      case 'down': el(e.to).querySelector('.body').classList.add('down'); pop(e.to, 'knocked out', 'word'); e.who.forEach((i, k) => { if (e.stars[k]) pop(i, '★'.repeat(e.stars[k]), 'gold'); }); return wait(700);
       default: return;
     }
   }

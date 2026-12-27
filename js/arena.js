@@ -39,7 +39,6 @@
     wrong: 0.5,                       // what an attack still does after a wrong answer
     save: 0.5,                        // what still gets through a defence after a wrong answer
     unguarded: 1.25,                  // a Hit that is not magic against someone who observes
-    through: 5,                       // what a magic Hit does through a right Protect
     brokenRight: 0.75, brokenWrong: 0.875, // what gets through a broken shield
     pumped: 1.5, chilled: 0.8, hunted: [0, 1.5, 2, 3], stray: 1.25, sculpted: 1.5,
     backstab: 30, hide: 2, calm: 5,   // calm: health for a right Protect while hidden or aware
@@ -49,7 +48,8 @@
     suit: 0.5, suitRounds: 2, burst: 6, burstUp: 4, burstGroup: 0.5,
     trap: 8, crowd: 3, crowdShare: 0.2,
     lostFocus: 2, mostFocus: 2,
-    credit: 'both', // who gets the star: both (did damage this round or the one before), now (only this round), most (did the most in both)
+    // For knocking someone out: whoever did the most damage, everyone else who hurt them, and on top for the first when only one player was in the lead
+    starsMost: 2, starsHelp: 1, starsLead: 1,
   };
 
   const bar = (p) => classes[p.cls].bar;
@@ -140,10 +140,11 @@
       say(Object.assign({ step, from, to, damage: d }, e));
       return d;
     };
-    // Who gets the star for knocking out i
+    // Who gets how many stars for knocking out i. What they did this round and the one before counts
+    const alone = P.filter((p) => p.stars === top).length === 1, best = (i) => R.starsMost + (P[i].stars > 0 && P[i].stars === top && alone ? R.starsLead : 0);
     function credit(i) {
-      const did = P.map((q, j) => (j === i ? 0 : ((w[i].by && w[i].by[j]) || 0) + (R.credit !== 'now' && P[i].hurtBy ? P[i].hurtBy[q.id] || 0 : 0))), most = Math.max(...did);
-      return P.map((q, j) => j).filter((j) => did[j] > 0 && (R.credit !== 'most' || did[j] >= most - 1e-9));
+      const did = P.map((q, j) => (j === i ? 0 : ((w[i].by && w[i].by[j]) || 0) + (P[i].hurtBy ? P[i].hurtBy[q.id] || 0 : 0))), most = Math.max(...did);
+      return P.map((q, j) => ({ j, stars: did[j] >= most - 1e-9 ? best(i) : R.starsHelp })).filter((x) => did[x.j] > 0).sort((a, b) => b.stars - a.stars);
     }
     function settle(starsTo) {
       for (const { from, to, d } of landing) { P[to].hp -= d; if (from >= 0 && from !== to) { const by = w[to].by = w[to].by || {}; by[from] = (by[from] || 0) + d; } }
@@ -151,11 +152,10 @@
       const fallen = [];
       P.forEach((p, i) => { if (!w[i].down && p.hp <= 1e-9) { p.hp = 0; w[i].down = true; fallen.push(i); } });
       for (const i of fallen) {
-        const p = P[i], worth = p.stars > 0 && p.stars === top ? 2 : 1;
-        p.falls++;
-        const who = starsTo ? starsTo(i) : credit(i);
-        say({ step, kind: 'down', to: i, stars: group ? worth : 0, who });
-        if (group) for (const j of who) w[j].won = (w[j].won || 0) + worth;
+        P[i].falls++;
+        const won = starsTo ? starsTo(i) : credit(i);
+        say({ step, kind: 'down', to: i, who: won.map((x) => x.j), stars: won.map((x) => (group ? x.stars : 0)) });
+        if (group) for (const x of won) w[x.j].won = (w[x.j].won || 0) + x.stars;
       }
       return fallen.length > 0;
     }
@@ -180,7 +180,7 @@
       if (act[j].move === SPECIAL && P[j].cls === 'ranger' && act[j].to === i && !stab) { if (k.right) w[i].held = true; say({ step, kind: 'hit', from: i, to: j, damage: 0, spoils: true, right: k.right }); return; }
       let d = launched[i];
       const g = guard(j), right = act[j].right;
-      if (g === 'whole' && right) { w[i].stopped = true; w[j].held = true; d = magic ? R.through * (k.right ? 1 : R.wrong) * x : 0; }
+      if (g === 'whole' && right) { w[i].stopped = true; w[j].held = true; d = 0; }
       else if (g) { d *= shield(j); if (right) w[j].held = true; }
       if (act[j].move === OBSERVE && !magic && !stab) d *= R.unguarded;
       if (faster(i, j)) d *= 0.5;
@@ -328,7 +328,7 @@
           if (d > 0) { landing.push({ from: -1, to: i, d: d * R.crowdShare * (suits[i] ? R.suit : 1) }); say({ step, kind: 'crowd', from: t, to: i, damage: d * R.crowdShare * (suits[i] ? R.suit : 1), crowd }); }
         }
       }
-      settle((i) => (crowded[i] >= 0 ? [crowded[i]] : []));
+      settle((i) => (crowded[i] >= 0 ? [{ j: crowded[i], stars: best(i) }] : []));
     }
 
     // Focus: what everyone earned, lost and stole

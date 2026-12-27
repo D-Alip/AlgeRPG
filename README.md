@@ -32,6 +32,7 @@ A first version for 2 to 6 players. The match is on the big screen, and every pl
 
 - **With phones, from anywhere:** open https://d-alip.github.io/AlgeRPG/arena.html on a computer or TV. It shows a QR code and a room code. Everyone scans the QR code with their phone, or opens https://d-alip.github.io/AlgeRPG/phone and types the room code. In different homes? Share the big screen in a video call.
 - **With phones, on your own Wi-Fi:** double-click **start-arena.bat** (it needs [Node.js](https://nodejs.org)). The big screen opens and shows the address and the code for the phones. The phones have to be on the same Wi-Fi as the computer.
+- **New to it?** **How to play** on the start screen explains everything on six short pages. It's on every phone too, before the match and between two rounds.
 - **On your own:** open **arena.html** and choose **Play on this computer**, against computer players.
 
 ## What's in it

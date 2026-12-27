@@ -58,6 +58,12 @@ main > .lobby, main > .field { position: absolute; inset: 0; overflow: hidden; }
 
 .late { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 8; display: grid; gap: 4px; } .late button { white-space: nowrap; font-size: 18px; min-height: 38px; }
 
+/* ---------- how to play: cards next to each other on the big screen, below each other on the phone ---------- */
+.card .art { display: flex; align-items: center; justify-content: center; gap: 8px; } .card .art i { font-style: normal; font-size: 16px; color: var(--soft); } .card .pips i { width: 16px; }
+.sheet.guide { height: 640px; grid-template-rows: auto 1fr auto auto; gap: 16px; } .sheet .cards { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 14px; width: 100%; }
+.sheet .card { display: grid; grid-template-rows: 150px 1fr; gap: 12px; padding: 14px 12px; background: var(--cream); border: 3px solid var(--ink); } .sheet .card h2 { font-size: 24px; } .sheet .card p { font-size: 21px; line-height: 1.25; text-wrap: balance; } .sheet .card .say { display: grid; align-content: start; justify-items: center; gap: 10px; }
+.sheet .card img { width: 156px; height: 96px; } .sheet .card img:not(:only-child) { width: 91px; height: 56px; } .sheet .n5 .card img:not(:only-child) { width: 65px; height: 40px; } .sheet .card .figure { --s: 2; } .sheet .foot { font-size: 21px; min-height: 26px; } .count { min-width: 90px; text-align: center; color: var(--soft); } .sheet .n5 .card { grid-template-rows: 118px 1fr; } .skip { position: absolute; right: 30px; bottom: 30px; font-size: 17px; min-height: 36px; }
+
 /* ---------- the phone ---------- */
 .phone #app { background: var(--paper); }
 /* in front of everything while a phone has no connection */
@@ -77,4 +83,5 @@ main > .lobby, main > .field { position: absolute; inset: 0; overflow: hidden; }
 .result { display: grid; gap: 8px; } .result.good h2 { color: var(--leaf-dark); } .result.bad h2 { color: var(--berry-deep); }
 .moves .mv { grid-template-columns: 1fr auto; } .mv span { grid-column: 1 / -1; } .mv i { grid-row: 1; grid-column: 2; font-style: normal; font-size: 16px; color: var(--leaf-dark); } .mv.special:not(:disabled) { background: #fcd078; }
 .aim { grid-template-columns: 50px 1fr !important; align-items: center; } .aim .figure { --s: 1; } .aim span b { display: block; color: var(--ink); font-size: 20px; } .aim em { display: block; font-style: normal; color: var(--berry-deep); }
+.ph .cards { display: grid; gap: 6px; } .ph .card { display: grid; grid-template-columns: 84px 1fr; gap: 10px; align-items: center; text-align: left; padding: 7px 9px; background: var(--cream); border: 2px solid var(--edge); } .ph .card h2 { font-size: 20px; } .ph .card p { font-size: 17px; line-height: 1.2; } .ph .card .pips { margin: 3px 0; } .ph .card .art { flex-direction: column; gap: 0; } .ph .card img { width: 78px; height: 48px; } .ph .card img:not(:only-child) { width: 52px; height: 32px; } .ph .card .figure { --s: 1; } .ph .foot { font-size: 17px; color: var(--soft); } .ph.guide h1 { font-size: 26px; } .ph.guide .heroes { align-items: center; }
 @media (prefers-reduced-motion: reduce) { .shake, .mote { animation: none !important; } }

@@ -57,14 +57,14 @@
       case 'hide': return `${a} disappears into the shadows.`;
       case 'suit': return `${a} climbs into the Iron Suit.`;
       case 'miss': return e.why === 'dark' ? `${a} ${tr ? `uses ${tr}` : 'swings'} into the dark${e.pumped ? ' and is pumped' : ''}.` : e.why === 'hidden' ? `${a} goes after ${b}, but nobody is there.` : `${a} is too late: ${b} is already down.`;
-      case 'hit': return e.spoils ? `${a} runs at ${b}${e.right ? ' and spoils the Dragon Arrow' : ', but the arrow still flies'}.` : e.stab ? (e.damage ? `Backstab! ${a} comes out of the shadows and does ${d} to ${b}.` : `${a} jumps out of the shadows, but ${b} blocks it.`) : e.held && !e.damage ? `${b} blocks the Hit of ${a}.` : e.held ? `${b} blocks, but ${d} of the magic of ${a} gets through.` : `${a} hits ${b} for ${d}.`;
+      case 'hit': return e.spoils ? `${a} runs at ${b}${e.right ? ' and spoils the Dragon Arrow' : ', but the arrow still flies'}.` : e.stab ? (e.damage ? `Backstab! ${a} comes out of the shadows and does ${d} to ${b}.` : `${a} jumps out of the shadows, but ${b} blocks it.`) : e.held && !e.damage ? `${b} blocks the Hit of ${a}.` : `${a} hits ${b} for ${d}.`;
       case 'parry': return `${b} runs into the shield of ${a} and takes ${d}.`;
       case 'outsmart': return e.held ? `${b} sees through the ${tr} of ${a}${fx.length ? `, but ${fx.join(' and ')}` : ''}.` : `${a} uses ${tr} on ${b} for ${d}${fx.length ? `. ${b} ${fx.join(' and ')}` : ''}${e.pumped ? `. ${a} is pumped` : ''}.`;
       case 'special': return e.special === 'rampage' ? (e.held ? `${b} saw the Rampage of ${a} coming and steps aside.` : `Rampage! ${a} does ${d} to ${b}.`) : e.special === 'arrow' ? (e.held ? `The Dragon Arrow of ${a} goes nowhere.` : `Dragon Arrow! ${a} does ${d} to ${b}.`) : e.held ? `The Falling Star breaks on the shield of ${b}.` : `The Falling Star of ${a} does ${d} to ${b}.`;
       case 'burst': return e.held ? `${b} blocks the burst of the Iron Suit.` : `The Iron Suit of ${a} bursts and does ${d} to ${b}.`;
       case 'trap': return `${b} steps into the trap of ${a}: ${moveNames[e.move]} costs ${d}.`;
       case 'crowd': return `Crowded! ${b} takes ${d} from ${crowdHow(m, e).say}.`;
-      case 'down': return `${b} is knocked out${m.group && e.who.length ? `. ${e.stars > 1 ? 'Two stars' : 'A star'} for ${e.who.map(n).join(', ')}` : ''}.`;
+      case 'down': return `${b} is knocked out${m.group && e.who.length ? `. ${[...new Set(e.stars)].map((k, i) => { const l = e.who.filter((_, j) => e.stars[j] === k).map(n); return `${k}${i ? '' : k > 1 ? ' stars' : ' star'}${l.length > 1 ? ' each' : ''} for ${some(l)}`; }).join(', ')}` : ''}.`;
       default: return '';
     }
   }
