@@ -263,3 +263,39 @@ button.card:hover:not(:disabled) { background: var(--cream); }
 /* set in game.js when there is little height */
 .short .hud { padding: 2px 14px; } .short .camp { grid-template-rows: minmax(120px, 24rem) auto auto; gap: 8px; padding-block: 8px; } .short .campview .actor { bottom: calc(var(--s) * 3px); } .short .campview .tentspot { bottom: calc(var(--s) * 9px); } .short .camptext { padding: 6px 16px; top: 10px; } .short .chips { font-size: 16px; line-height: 1.15; gap: 9px 10px; max-width: 34%; top: 12px; } .short .pots span { display: none; } .short .tools { display: flex; flex-wrap: wrap; justify-content: center; } .short .note { min-height: 70px; } .short :is(.solve, .quick) { min-height: 316px; } .short .panel { min-height: 0; padding: 10px 16px; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } .float { animation: none !important; } .mote { display: none; } }
+
+/* ---------- dodging, wear, beds, the Monsterpedia and the log ---------- */
+/* dodging: the timer on top, then the question, and the answers right under it, all pulled to the middle */
+.quick { min-height: 400px; } .timer, .asked { width: 100%; max-width: 32rem; justify-self: center; } .asked { display: grid; grid-template-columns: minmax(0, 1fr); } .asked .sum { line-height: 1; } .asked .sum.words { line-height: 1.15; } .quick .asked > .picks { margin-top: 6px; } .quick .asked .picks.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .quick .asked .picks.n1 { grid-template-columns: minmax(0, 11rem); justify-content: center; }
+.quick .timer .track { height: 30px; } .quick .track[data-perfect="1"] .fill { background: var(--gold); box-shadow: inset 0 4px 0 #ffe898; } .limit { position: absolute; top: 0; bottom: 0; width: 4px; background: var(--ink); z-index: 2; }
+.zonetext { display: flex; justify-content: space-between; font-size: 17px; color: var(--soft); min-height: 22px; }
+.parryrow { border-top: var(--p) dashed var(--edge); padding-top: 6px; margin-top: 6px; } .parryrow > p { font-size: 18px; color: var(--sky); } .parryrow .picks { margin-top: 2px; } .parryrow button { min-height: 60px; font-size: 30px; background: #cfe0f0; } .parryrow button:hover:not(:disabled) { background: #dfebf6; } .picks button { touch-action: manipulation; }
+.verdict { font-size: 26px; line-height: 1.15; min-height: 32px; text-shadow: 1.5px 0 0 currentColor; } .verdict.perfect, .verdict.sharp { color: var(--gold-deep); } .verdict.right { color: var(--leaf-dark); } .verdict.wrong, .verdict.late, .verdict.missed { color: var(--berry-deep); } .verdict.parry { color: var(--sky); } .quick > .after { min-height: 56px; }
+/* creatures that came back, on the map */
+.again { position: absolute; transform: translate(-50%, -88%); --s: calc(var(--m) * .5); pointer-events: none; }
+/* camp: as wide as it needs to be, three things side by side */
+@media (min-width: 1100px) { .page.camp { width: min(100%, 96rem); } .incamp .list.two { grid-template-columns: repeat(3, minmax(0, 1fr)); } .shelves.incamp { grid-template-columns: minmax(0, 4fr) minmax(0, 1fr); } .bagsheet .list.two { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* money owed */
+.debt { color: #ffb3a0; }
+/* how worn something is */
+.thing p.life, .gearcard .life { font: 16px/1.2 var(--pixel); color: var(--soft); } .life > i { display: inline-block; position: relative; width: 58px; height: 12px; margin-right: 8px; vertical-align: -1px; background: #dcbd8c; border: 2px solid var(--ink); } .life > i > i { position: absolute; inset: 0 auto 0 0; background: var(--leaf-lit); } .life.low { color: var(--berry-deep) !important; } .life.low > i > i { background: var(--berry); }
+.risk { color: var(--berry-deep); } .risk b { text-shadow: 1px 0 0 currentColor; } .wear li { color: var(--berry-deep); }
+/* the Monsterpedia */
+.pedia { display: grid; gap: 10px; min-height: 430px; align-content: start; } .beasts { display: grid; gap: 14px; } .rack { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; } .rack button { --s: 1; display: grid; grid-template-rows: 64px auto; justify-items: center; align-items: end; gap: 4px; padding: 8px 2px; font-size: 16px; line-height: 1.05; } .rack button span { align-self: center; } .rack .figure { max-height: 64px; width: auto; max-width: 100%; object-fit: contain; } .rack .dark .figure { filter: brightness(0) opacity(.35); } .rack button[aria-pressed=true] { background: var(--gold); box-shadow: var(--frame), inset 0 var(--p) 0 #ffe898; }
+.beasts .entry { border: 0; padding: 0; gap: 8px; } .beasts .entry i, .gains li i, .words i { font-style: italic; color: var(--soft); text-shadow: none; } .beasts .then { color: var(--leaf-dark); }
+/* the log */
+.log { width: 100%; border-collapse: collapse; font-size: 18px; line-height: 1.15; } .log th { text-align: left; font-weight: 400; color: var(--soft); } .log td, .log th { padding: 5px 18px 5px 0; border-bottom: 2px solid var(--edge); vertical-align: top; }
+/* somebody on the road */
+.guest { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 20px; align-items: center; } .guest .figure { --s: 2; } .guest p { font: 19px/1.4 var(--book); margin-top: 6px; } .offers .card { align-content: start; } .offers .card button { justify-self: center; margin-top: 6px; } .tells p { text-align: left; } .tells .row { margin-top: 6px; } .tells .row button { display: flex; align-items: center; gap: 8px; }
+.camps .card { align-content: start; } .rules { gap: 8px; } .rules li { text-shadow: none; } .title-text a { color: var(--leaf-dark); }
+.state { line-height: 1.2; } .shelves .stats div { padding: 2px 0; }
+.short .quick { min-height: 342px; gap: 4px; } .short .quick .warn { font-size: 24px; } .short .quick .timer .track { height: 24px; } .short .asked .sum:not(.words) { font-size: 48px; } .short .quick .picks button { min-height: 62px; padding-block: 4px; } .short .quick .parryrow button { min-height: 48px; } .short .verdict { font-size: 22px; min-height: 26px; } .short .quick > .after { min-height: 48px; }
+@media (max-width: 720px) {
+  .quick { min-height: 330px; } .parryrow button { font-size: 24px; min-height: 52px; } .verdict { font-size: 20px; min-height: 46px; } .zonetext { font-size: 16px; }
+  .pedia { min-height: 0; } .rack { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; } .rack button { grid-template-rows: 44px auto; font-size: 14px; padding: 4px 0; } .rack .figure { max-height: 44px; } .beasts .entry p, .beasts .gains { font-size: 15px; line-height: 1.25; }
+  .log { font-size: 14px; } .log td, .log th { padding-right: 5px; } .guest .figure { --s: 1; } .guest { gap: 10px; } .guest p { font-size: 16px; } .offers .card { padding: 6px 10px; }
+  .hud nav button { padding-inline: 4px; } .hud nav .full { flex: 0 1 44px; }
+  .camptext p.state { display: block; font-size: 16px; line-height: 1.15; } .camp { grid-template-rows: minmax(190px, 17rem) auto auto; }
+  .guest .figure { display: none; } .guest { grid-template-columns: minmax(0, 1fr); } .offers, .offers.four { grid-template-columns: 1fr 1fr; gap: 8px; } .offers .card { padding: 6px 8px; gap: 2px; } .offers .card .icon { --s: 2; } .offers .card button { min-height: 40px; padding: 6px 12px; margin-top: 2px; } .offers .card h3 { font-size: 18px; } .tells { padding: 8px 10px; } .tells .row { gap: 4px; } .tells .row button { padding: 4px 8px; min-height: 40px; } .tells .row button span { display: none; }
+  .thing p.life, .gearcard .life { font-size: 14px; } .rules li { font-size: 16px; line-height: 1.2; }
+}

@@ -109,7 +109,7 @@
       const s = read(); if (!s.on || !s.code) return true;
       const changes = pending(); if (!changes.length) { if (api.state !== 'saved') tell('saved'); return true; }
       if (!quick) tell('working');
-      const r = await call({ do: 'save', code: s.code, by: s.by, changes }, { quick });
+      const r = await call({ do: 'save', code: s.code, by: s.by, changes: changes.map((c) => (c.data ? Object.assign({}, c, { data: R.forSheet(c.data) }) : c)) }, { quick });
       if (read().code !== s.code) return false;
       if (!r.ok) { fail(r.why); return false; }
       noteAnswer(changes, r); tries = 0; tell('saved');

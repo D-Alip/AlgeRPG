@@ -14,7 +14,7 @@ The first region, **Factor Forest**, is playable from start to end. It is about 
 
 The first time you play, the game asks where to save. Choose **Save online** and you get a save code, like `7K2P-QX4D-MW9A`. In another browser, choose **I have a save code** and type it in: your journeys come along. You find your code again under **Your journeys**, **Online saving**.
 
-**What is saved online:** your save progress and info go into a Google Sheet that belongs to the maker of this game, who can read it. That is your hero's name, class, level, gear and steps, your right and wrong answers, how long you played and when. It doesn't ask for an email or a password. Give your hero a made-up name, not your own full name.
+**What is saved online:** your save progress and info go into a Google Sheet that belongs to the maker of this game, who can read it. That is your hero's name, class, level, gear and steps, your right and wrong answers, a short log of your last 40 fights, how long you played and when. It doesn't ask for an email or a password. Give your hero a made-up name, not your own full name.
 
 You can stop at any time and delete the online copy, under **Online saving**. Or choose **Only here** at the start, and nothing leaves your browser.
 
@@ -38,9 +38,12 @@ A first version for 2 to 6 players. The match is on the big screen, and every pl
 
 - A road of 32 steps through four places, with 24 kinds of creatures and four guardians. Many creatures have something special about them: some poison, some heal, some steal your gold
 - Turns with room to think: choose a skill or a normal attack without any hurry, then find the math move and solve the problem on one clock
-- Quick sums to dodge what comes back. They get harder farther down the road, and good boots help
+- Quick sums to dodge what comes back. A right answer halves a blow, and a very quick one avoids it completely. They get harder farther down the road, and good boots help
+- Light weapons and shields can parry: a harder answer blocks the blow and throws half of it back
+- Wounds stay until you pay for a bed in a camp, and creatures may return when you walk back
+- You find out what a creature can do by fighting it. The Monsterpedia keeps what you have seen
 - Five classes: Barbarian, Magician, Ranger, Thief and Tinkerer, each with five skills and its own help for problems that are too hard
-- 339 things to wear and wield, from common to ancient: two-handed weapons, a second weapon for a second hit, shields, staffs, wands and charms. Camps sell something different every time
+- 346 things to wear and wield, from common to ancient: two-handed weapons, a second weapon for a second hit, shields, staffs, wands, robes and charms. Gear wears out, and a smith repairs it. Camps sell something different every time, and now and then you meet somebody on the road
 - Five stats to grow: Might, Fortitude, Nimbleness, Wits and Luck
 - Three paces: Standard, Relaxed, and Leisure Run without any timer
 - Endless mode for every place you have reached
@@ -55,6 +58,7 @@ Plain HTML, CSS and JavaScript, with no libraries. The pictures and the font are
 
 ```
 node tests/test.js
+node tests/rules-test.js
 node tests/arena-test.js
 node tests/rooms-test.js
 ```
