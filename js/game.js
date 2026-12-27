@@ -134,7 +134,7 @@
     music.play(tuneNow());
   };
   music.turn(musicOn());
-  for (const what of ['pointerup', 'keydown']) document.addEventListener(what, () => music.wake(), true);
+  for (const what of ['pointerup', 'click', 'keydown']) document.addEventListener(what, () => music.wake(), true);
 
   /* ---------- clocks: they stand still behind a dialog and in a hidden tab ---------- */
   const clocks = [];
